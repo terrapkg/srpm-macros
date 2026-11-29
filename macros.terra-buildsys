@@ -52,24 +52,24 @@ echo "Printing license summary for License field..." \
 
 ## Cabal
 
-### prep: unpack, freeze and fetch deps, then print dep licenses for License:
+### Definition for "cabal" prep stage: unpack, freeze, and fetch deps, then print dep licenses for License
 %buildsystem_terra_cabal_prep(-) \
 %autosetup -C -p1 \
 %cabal_prep_online %{*} \
 echo "Printing license summary for License field..." \
 %cabal_license_preamble_online
 
-### genbr: unused
+### Definition for "cabal" for genbr stage to determine BuildRequires, setting as empty due to non-use
 %buildsystem_terra_cabal_generate_buildrequires() %{nil}
 
-### conf: unused
+### Definition for "cabal" for conf stage, setting as empty due to non-use
 %buildsystem_terra_cabal_conf() %{nil}
 
-### build: BuildOption(build) args go straight to cabal build
+### Definition for "cabal" for build stage build, where BuildOption(build) args go straight to cabal build
 %buildsystem_terra_cabal_build(-) %cabal_build_online %{*}
 
-### install: every built executable goes to %%{_bindir}
+### Definition for "cabal" for install stage, where every built executable goes to %%{_bindir}
 %buildsystem_terra_cabal_install() %cabal_install_bins_online %{*}
 
-### check: unused, since tests would need their own freeze
+### Definition for "cabal" for check stage to run tests, setting as empty due to non-use
 %buildsystem_terra_cabal_check() %{nil}
