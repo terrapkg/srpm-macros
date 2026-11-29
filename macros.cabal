@@ -17,6 +17,8 @@
   /usr/bin/cabal
 }
 
+%_cabal_major_version %(%{__cabal} --numeric-version 2>/dev/null | cut -d. -f1,2)
+
 %cabal_ghc_options %{lua:
   local opts = {}
   if rpm.vercmp(macros.cabal_ghc_version, "9.12") >= 0 then
@@ -85,13 +87,14 @@ for pkg_id in $(%{cabal_ghc_pkg} list --global --simple-output); do \
   sed -i -E "s/any[.]$pkg_name ==$pkg_ver(,|$)/any.$pkg_name installed\\\1/" cabal.project.freeze \
 done
 
-%__cabal_enable_semaphore \
-cabal_version="$(%__cabal --numeric-version)" \
-if [ "$(printf '%%s\\n' 3.12 "$cabal_version" | sort -V | head -n1)" = 3.12 ]; then \
-  echo 'semaphore: True' >> cabal.project.local \
-else \
-  echo "warning: cabal $cabal_version can't share a job semaphore with GHC (needs 3.12), so modules build one at a time" >&2 \
-fi
+%__cabal_enable_semaphore %{lua:
+  local version = rpm.expand("%{?_cabal_major_version}")
+  if version ~= "" and rpm.vercmp(version, "3.12") >= 0 then
+    print("echo 'semaphore: True' >> cabal.project.local")
+  else
+    print("echo \\"warning: cabal " .. version .. " can't share a job semaphore with GHC (needs 3.12), so modules build one at a time\\" >&2")
+  end
+}
 
 # the freeze file pins everything, including the index-state.
 # %%cabal_index_state is only needed when there's no freeze yet. for example:
