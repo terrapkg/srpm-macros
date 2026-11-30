@@ -41,7 +41,7 @@
   print(table.concat(opts, " "))
 }
 
-%__cabal_set_build_flags \
+%cabal_set_build_flags \
 %{!?cabal_debuginfo:%global debug_package %{nil}} \
 %global _lto_cflags %{nil} \
 %global __brp_strip_lto %{nil} \
@@ -103,7 +103,7 @@ done
 # see cabal::freeze in terrapkg/packages andax/cabal.rhai
 %cabal_prep_online(f:u) \
 %{-f:%{-u:%{error:%%cabal_prep_online: -f and -u are mutually exclusive}}} \
-%__cabal_set_build_flags \
+%cabal_set_build_flags \
 %__cabal_write_config\
 [ -f cabal.project ] || echo 'packages: .' > cabal.project \
 %{-f:%{__install} -pm644 %{-f*} cabal.project.freeze} \
