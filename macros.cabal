@@ -73,7 +73,7 @@ if [ -f cabal.project.freeze ]; then \
 fi \
 spec_index_state='%{?cabal_regenerate_freeze}%{!?cabal_regenerate_freeze:%{?cabal_index_state}}' \
 if [ -n "$freeze_index_state" ] && [ -n "$spec_index_state" ]; then \
-  echo "warning: ignoring %%cabal_index_state ($spec_index_state), cabal.project.freeze pins $freeze_index_state" >&2 \
+  { echo "warning: ignoring %%cabal_index_state ($spec_index_state), cabal.project.freeze pins $freeze_index_state" ; } 2>/dev/null \
 fi \
 index_state="${freeze_index_state:-$spec_index_state}" \
 if [ -z "$index_state" ]; then \
@@ -89,11 +89,12 @@ for pkg_id in $(%{cabal_ghc_pkg} list --global --simple-output); do \
 done
 
 %__cabal_enable_semaphore %{lua:
+  if tonumber(rpm.expand("0%{?cabal_semaphore}")) == 0 then return end
   local version = rpm.expand("%{?_cabal_stable_version}")
   if version ~= "" and rpm.vercmp(version, "3.12") >= 0 then
     print("echo 'semaphore: True' >> cabal.project.local")
   else
-    print("echo \\"warning: cabal " .. version .. " can't share a job semaphore with GHC (needs 3.12), so modules build one at a time\\" >&2")
+    print("{ echo \\"warning: cabal " .. version .. " can't share a job semaphore with GHC (needs 3.12), so modules build one at a time\\" ; } 2>/dev/null")
   end
 }
 
@@ -116,7 +117,7 @@ echo "$update_log" \
 latest_index_state="$(echo "$update_log" | sed -nE 's/^The index-state is set to ([^ ]+)[.]$/\\1/p')" \
 if [ "$index_state" != HEAD ]; then \
   if [ -n "$latest_index_state" ] && [ "$(printf '%%s\\n' "$index_state" "$latest_index_state" | sort | tail -n1)" != "$latest_index_state" ]; then \
-    echo "warning: %%cabal_index_state $index_state is newer than Hackage's latest index-state, using $latest_index_state" >&2 \
+    { echo "warning: %%cabal_index_state $index_state is newer than Hackage's latest index-state, using $latest_index_state" ; } 2>/dev/null \
     index_state="$latest_index_state" \
   fi \
   echo "index-state: hackage.haskell.org $index_state" >> cabal.project.local \
@@ -142,7 +143,7 @@ if [ ! -f cabal.project.freeze ]; then \
   cat cabal.project.freeze >&2 \
 fi \
 echo 'reject-unconstrained-dependencies: all' >> cabal.project.local \
-%{expand:%[0%{?cabal_semaphore} ? "%%{__cabal_enable_semaphore}" : ""]}\
+%{__cabal_enable_semaphore}\
 %__cabal build --only-download %{cabal_targets}
 
 %cabal_build_online(-) %__cabal build --offline %* %{cabal_targets}
