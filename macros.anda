@@ -344,3 +344,31 @@ end}
 
 # A post/postun script, probably not needed but in case some cursed package needs it...
 %update_desktop_database() %{__update_desktop_database} --quiet || :
+
+# Trim completely empty lines from output.
+# This macro has multiple runs over the string because Lua has very specific ways of matching different types of whitespace.
+# Before using this macro consider if the potential .4 seconds extra to expand it is worth it maybe?
+%trim() %{lua:
+  local len = 0
+  local input = arg[1]
+  while len ~= #input:gsub("^\\n", "") do
+    input = input:gsub("^\\n", "")
+    len = #input
+  end
+  local min = -1
+  for line in input:gmatch".-\\n" do
+    local len = #line:match"^ *"
+    if len == nil then len = 0 end
+    if min == -1 or len < min then min = len end
+  end
+
+  -- Delete fully empty lines
+  input = string.gsub(input, "(\\r?\\n)%s*\\r?\\n", "\\n")
+  -- Delete lines consisting only of spaces
+  input = string.gsub(input, "^%s*", "")
+  -- Delete lines that are only newlines
+  input = string.gsub(input, "\\n$", "")
+  -- Trim exceedingly long whitespace portions from ends of lines
+  input = string.gsub(input, "[^.*%S]%s*[\\n]", "\\n")
+  print(input)
+}

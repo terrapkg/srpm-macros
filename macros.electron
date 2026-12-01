@@ -4,6 +4,43 @@
 
 %electron_arches x86_64 i386 i486 i586 i686 %{arm64} armv7l mips64el
 
+## Convert %%{_target_cpu} into %%{_electron_cpu}
+%_electron_cpu %{lua:
+  if not macros["_target_cpu"]:find('armv7') then
+    for arch in string.gmatch(macros["x86_64"], "%S+") do
+      if macros["_target_cpu"] == arch then
+       print("x64")
+      end
+    end
+    for arch in string.gmatch(macros["ix86"], "%S+") do
+      if macros["_target_cpu"] == arch then
+        print("ia32")
+      end
+    end
+    for arch in string.gmatch(macros["arm64"], "%S+") do
+      if macros["_target_cpu"] == arch then
+        print("arm64")
+      end
+    end
+    for arch in string.gmatch(macros["mips64"], "%S+") do
+      if macros["_target_cpu"] == arch then
+        print("mips64el")
+      end
+    end
+  elseif macros["_target_cpu"]:find('armv7') then
+    print("armv7l")
+  end
+}
+
+## Directory to store Electron Builder cache in.
+%_electron_builder_cache_dir %{rpmbuilddir}/.electron-builder
+
+## The name to prefix the %%{electron_files} file with to make files unique.
+%_electron_files_prefix %{name}-%{version}-%{release}.%{_electron_cpu}
+
+## All for the Electron app install.
+%electron_files %{rpmbuilddir}/%{_electron_files_prefix}-electron-files
+
 ## NOTE: Best for pure Electron programs. If packages use binaries not made with Electron Builder, when using this Macro care must be taken to not cause overlapping licenses.
 ## The SOURCE LICENSE of Electron is MIT. However, as it uses Chromium code, the Chromium license comes bundled with it and all Electron apps. Electron ALSO bundles FFmpeg and code from vulkan-loader.
 ## REMEMBER to add the license of the app itself if it is not covered here!
@@ -34,72 +71,63 @@ AND
 ## Package requirements are only the requirements for Electron itself. Electron apps may have additional requirements.
 # -a: "All/additional." Additional build deps that may be needed specifically for when building with NPM.
 # -D: "Disable debug." Disable debug packages. Needed for most Electron apps.
-%electronmeta(aD)                                                                                                                  \
-%{-D:%global debug_package %{nil}}%{!?-D:%{expand:
+%electronmeta(aD) %{trim:
+%{-D:%global debug_package %{nil}}
+%{!?-D:
 %global debug_level 1
-%undefine _debugsource_packages}}                                                                                                  \
-%global __provides_exclude  libffmpeg\\.so.*|libEGL\\.so.*|libGLESv2\\.so.*|libvk_swiftshader\\.so.*|libvulkan\\.so.*              \
+%undefine _debugsource_packages}
+%global __provides_exclude  libffmpeg\\.so.*|libEGL\\.so.*|libGLESv2\\.so.*|libvk_swiftshader\\.so.*|libvulkan\\.so.*
 %{lua:
-  if not macros["_target_cpu"]:find('armv7') then
-    for arch in string.gmatch(macros["x86_64"], "%S+") do
-      if macros["_target_cpu"] == arch then
-        macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\aarch64*\\\\.so.*|.*x86-32.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
-        macros["_electron_cpu"] = 'x64'
-      end
-    end
-    for arch in string.gmatch(macros["ix86"], "%S+") do
-      if macros["_target_cpu"] == arch then
-        macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*\\\\aarch64*\\\\.so.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*64bit.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
-        macros["_electron_cpu"] = 'ia32'
-      end
-    end
-    for arch in string.gmatch(macros["arm64"], "%S+") do
-      if macros["_target_cpu"] == arch then
-        macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*x86-32.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
-        macros["_electron_cpu"] = 'arm64'
-        print("BuildRequires: zlib-ng-compat-devel")
-      end
-    end
-    for arch in string.gmatch(macros["mips64"], "%S+") do
-      if macros["_target_cpu"] == arch then
-        macros["__requires_exclude"] = '^((libffmpeg\\\\.so.*)|(libGLESv2\\\\.so.*)|(libvk_swiftshader\\\\.so.*)|(libvulkan\\\\.so.*)|(.*\\\\x86_64*\\\\.so.*)|(.*x86-64.*)|(.*\\\\aarch64*\\\\.so.*)|(.*x86-32.*)|(.*\\\\armhf*\\\\.so.*)|(libc\\\\.musl.*\\\\.so.*)|(libgcc_s\\\\.so.*)|(libpthread\\\\.so.*)|(.*64bit.*)|(.*aarch-64.*)|(.*_ARM_.*))$'
-        macros["_electron_cpu"] = 'mips64el'
-      end
-    end
-  elseif macros["_target_cpu"]:find('armv7') then
-    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLES.*\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*\\\\aarch64*\\\\.so.*|.*x86-32.*|libc\\\\.musl.*\\\\.so.*|.*64bit.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
-    macros["_electron_cpu"] = 'armv7l'
+  if macros["_electron_cpu"] == 'x64' then
+    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\aarch64*\\\\.so.*|.*x86-32.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
+  elseif macros["_electron_cpu"] == 'ia32' then
+    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*\\\\aarch64*\\\\.so.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*64bit.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
+  elseif macros["_electron_cpu"] == 'arm64' then
+    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*x86-32.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
     print("BuildRequires: zlib-ng-compat-devel")
-  end}                                                                                                                             \
-%{is_electron_bundled}%{?with_bundled_electron:%{expand:BuildRequires: desktop-file-utils
+  elseif macros["_electron_cpu"] == 'mips64el' then
+    macros["__requires_exclude"] = '^((libffmpeg\\\\.so.*)|(libGLESv2\\\\.so.*)|(libvk_swiftshader\\\\.so.*)|(libvulkan\\\\.so.*)|(.*\\\\x86_64*\\\\.so.*)|(.*x86-64.*)|(.*\\\\aarch64*\\\\.so.*)|(.*x86-32.*)|(.*\\\\armhf*\\\\.so.*)|(libc\\\\.musl.*\\\\.so.*)|(libgcc_s\\\\.so.*)|(libpthread\\\\.so.*)|(.*64bit.*)|(.*aarch-64.*)|(.*_ARM_.*))$'
+  elseif macros["_electron_cpu"] == 'armv7l' then
+    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLES.*\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*\\\\aarch64*\\\\.so.*|.*x86-32.*|libc\\\\.musl.*\\\\.so.*|.*64bit.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
+    print("BuildRequires: zlib-ng-compat-devel")
+  end}
+%{is_electron_bundled}
+%{?with_bundled_electron:
+BuildRequires: desktop-file-utils
 BuildRequires: gcc
 BuildRequires: gcc-c++
 BuildRequires: git-core
 BuildRequires: make
-BuildRequires: nodejs%{-a:%{expand:
+BuildRequires: nodejs
+%{-a:
 BuildRequires: nodejs-devel
-BuildRequires: nodejs-full-i18n}}
-BuildRequires: nodejs-npm%{-a:%{expand:
-BuildRequires: nodejs-packaging}}
-BuildRequires: python3%{-a:%{expand:
+BuildRequires: nodejs-full-i18n}
+BuildRequires: nodejs-npm
+%{-a:
+BuildRequires: nodejs-packaging}
+BuildRequires: python3
+%{-a:
 BuildRequires: squashfs-tools
-BuildRequires: typescript}}}}%{!?with_bundled_electron:%{expand:
-BuildRequires: unzip}}                                                                                                             \
-Requires:      at-spi2-core                                                                                                        \
-Requires:      c-ares                                                                                                              \
-Requires:      gtk3%{!?with_bundled_electron:%{expand:
-Requires:      minizip}}                                                                                                           \
-Requires:      (libuuid or libuuid1)                                                                                               \
-Requires:      libnotify                                                                                                           \
-Requires:      libXScrnSaver                                                                                                       \
-Requires:      (libXtst or libXtst6)                                                                                               \
-Requires:      nss                                                                                                                 \
-Requires:      re2                                                                                                                 \
-Requires:      xdg-utils                                                                                                           \
-%{?with_bundled_electron:Provides:      bundled(electron)}%{!?with_bundled_electron:Provides:      bundled(chromium)}              \
-Provides:      bundled(ffmpeg)                                                                                                     \
-Provides:      bundled(vulkan-loader)                                                                                              \
-ExclusiveArch: %{electron_arches}
+BuildRequires: typescript}}
+%{!?with_bundled_electron:
+BuildRequires: unzip}
+Requires:      at-spi2-core
+Requires:      c-ares
+Requires:      gtk3
+%{!?with_bundled_electron:
+Requires:      minizip}
+Requires:      (libuuid or libuuid1)
+Requires:      libnotify
+Requires:      libXScrnSaver
+Requires:      (libXtst or libXtst6)
+Requires:      nss
+Requires:      re2
+Requires:      xdg-utils
+%{?with_bundled_electron:Provides:      bundled(electron)}
+%{!?with_bundled_electron:Provides:      bundled(chromium)}
+Provides:      bundled(ffmpeg)
+Provides:      bundled(vulkan-loader)
+ExclusiveArch: %{electron_arches}}
 
 ## Target for Electron Builder and Electron Forge. Unset this to only create an unpackaged directory (this may result in desired files not being generated). Defaults to AppImage due to low build dependencies and file generation.
 %__electron_target AppImage
@@ -108,8 +136,8 @@ ExclusiveArch: %{electron_arches}
 %__electron_builder_publish never
 
 ## Electron Forge maker options. Do not manually modify.
-%__set_electron_forge_targets %{lua:
-if rpm.expand("%{__electron_targets}"):find("AppImage") then
+%set_electron_forge_targets %{lua:
+if rpm.expand("%{__electron_target}"):find("AppImage") then
   rpm.define("__forge_prepare_appimage 1")
   rpm.define("__forge_maker @reforged/maker-appimage")
 else
@@ -132,33 +160,34 @@ end}
 # -s: "Symlink." Name of the symlink to the executable.
 # -S: Additional symlink to the binary. ONLY do this if a program has two common names, i.e, Heroic being called both "heroic" and "heroic-games-launcher"
 # -v: "Verbose." Don't set +x for PNG icon installs. This WILL spam your terminal.
-%electron_install(b:d:DE:F:i:IlO::s:S:U:v) %{-i:%{!?-I:%{expand:
-%{error:Icon name provided but -I was not passed.}}}}                                  \
-WEBAPP_BUILD_TOOL="$(cat %{rpmbuilddir}/webapp-tool.txt)"                              \
-if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then                              \
-  APPOUTDIR="./dist"                                                                   \
-  if [[ "%{_electron_cpu}" == "x64" ]]; then                                           \
-    OUTDIR="./dist/linux-unpacked"                                                     \
-  elif [[ "%{_electron_cpu}" == "ia32" ]]; then                                        \
-    OUTDIR="./dist/linux-%{_electron_cpu}-unpacked"                                    \
-  else                                                                                 \
-    OUTDIR="./dist/linux-%{_electron_cpu}-unpacked"                                    \
-  fi                                                                                   \
-elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then                              \
-  OUTDIR="./out/*-linux-%{_electron_cpu}"                                              \
-  APPOUTDIR="./out/make/%{__electron_target}/%{_electron_cpu}"                         \
-elif [[ "$WEBAPP_BUILD_TOOL" == "Tauri" ]]; then                                       \
-  echo -e '\\e[31mERROR:\\e[0m This is a Tauri package, this macro will not work!' >&2 \
-  exit 1                                                                               \
-fi                                                                                     \
+%electron_install(b:d:DE:F:i:IlO::s:S:U:v) %{trim:
+%{-i:%{!?-I:%{error:Icon name provided but -I was not passed.}}}
+WEBAPP_BUILD_TOOL="$(%{__cat} %{rpmbuilddir}/webapp-tool.txt)"
+if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then
+  APPOUTDIR="$PWD/dist"
+  if [[ "%{_electron_cpu}" == "x64" ]]; then
+    OUTDIR="$PWD/dist/linux-unpacked"
+  elif [[ "%{_electron_cpu}" == "ia32" ]]; then
+    OUTDIR="$PWD/dist/linux-%{_electron_cpu}-unpacked"
+  else
+    OUTDIR="$PWD/dist/linux-%{_electron_cpu}-unpacked"
+  fi
+elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
+  OUTDIR="$PWD/out/*-linux-%{_electron_cpu}"
+  APPOUTDIR="$PWD/out/make/%{__electron_target}/%{_electron_cpu}"
+elif [[ "$WEBAPP_BUILD_TOOL" == "Tauri" ]]; then
+  { echo -e '\\e[31mERROR:\\e[0m This is a Tauri package, this macro will not work!'
+  exit 1 ; } 2>/dev/null
+fi
 %{lua:
   local bin = macros["-b*"] or macros["name"]
   local dir = macros["-d*"] or macros["name"]
   local installdir = rpm.expand("%{_libdir}/") .. dir
   local link = macros["-s*"] or macros["name"]
-  print(rpm.expand("%{__mkdir} -p %{buildroot}") .. installdir .. "\\n")
-  print(rpm.expand("%{__cp} -pr $OUTDIR/* -t %{buildroot}") .. installdir .. "\\n")
-  print(rpm.expand("%{__mkdir} -p %{buildroot}%{_bindir}\\n"))
+  macros["_electron_files_root"] = macros["buildroot"] .. installdir
+  print(rpm.expand("%{__mkdir_p} %{_electron_files_root}\\n"))
+  print(rpm.expand("%{__cp} -pr $OUTDIR/* -t %{_electron_files_root}\\n"))
+  print(rpm.expand("%{__mkdir_p} %{buildroot}%{_bindir}\\n"))
   print(macros["__ln_s"] .. "f " .. installdir .. "/" .. bin .. rpm.expand(" %{buildroot}%{_bindir}/") .. link .. "\\n")
   if opt.S then
     print(macros["__ln_s"] .. "f " .. installdir .. "/" .. bin .. rpm.expand(" %{buildroot}%{_bindir}/%{-S*}\\n"))
@@ -167,7 +196,7 @@ fi                                                                              
     error("Cannot use -D option unless %{__electron_target} is defined as AppImage.")
   elseif opt.D and rpm.expand("%{__electron_target}") == 'AppImage' then
     print(rpm.expand("$APPOUTDIR/*.AppImage --appimage-extract '*.desktop'\\n"))
-    print(rpm.expand("%{__sed} -i '/.*AppImage.*/d' squashfs-root/*.desktop\\n"))
+    print(rpm.expand("%{__sed} --in-place '/.*AppImage.*/d' squashfs-root/*.desktop\\n"))
   if opt.F then
     function split(arguments, split_pattern)
       local arg_list = {}
@@ -182,7 +211,7 @@ fi                                                                              
       macros["desktop_file_args"] = macros["-F*"]
     end
   end
-    print(rpm.expand("%{__desktop_file_install} --set-key=Exec --set-value=\\"") .. installdir .. "/" .. bin .. rpm.expand("%{-E: --enable-features=%{-E*}}%{-O:%{!?-O*: --ozone-platform-hint=auto}}%{-O*: --ozone-platform=%{-O*}}%{?desktop_file_args: --%{desktop_file_args}}%{-U: %{-U*}}\\" squashfs-root/*.desktop"))
+    print(rpm.expand('%{__desktop_file_install} --set-key=Exec --set-value="') .. installdir .. '/' .. bin .. rpm.expand('%{shrink:%{-E:--enable-features=%{-E*}} %{-O:%{!?-O*:--ozone-platform-hint=auto}} %{-O*:--ozone-platform=%{-O*}} %{?desktop_file_args:--%{desktop_file_args}} %{-U:%{-U*}}}" squashfs-root/*.desktop'))
   end
   if opt.I then
     local sizes = {"8", "16", "20", "24", "32", "36", "40", "44", "48", "64", "72", "96", "128", "150", "192", "256", "310", "512", "1024"}
@@ -205,95 +234,106 @@ fi                                                                              
               end
             end
           if rpm.isdefined("install_icon_" .. size) then
-            rpm.define("__electron_icon_install %{?install_icon_8:%{expand:\\
-%{install_icon_8}}} %{?install_icon_16:%{expand:\\
-%{install_icon_16}}} %{?install_icon_20:%{expand:\\
-%{install_icon_20}}} %{?install_icon_24:%{expand:\\
-%{install_icon_24}}} %{?install_icon_32:%{expand:\\
-%{install_icon_32}}} %{?install_icon_36:%{expand:\\
-%{install_icon_36}}} %{?install_icon_40:%{expand:\\
-%{install_icon_40}}} %{?install_icon_44:%{expand:\\
-%{install_icon_44}}} %{?install_icon_48:%{expand:\\
-%{install_icon_48}}} %{?install_icon_64:%{expand:\\
-%{install_icon_64}}} %{?install_icon_72:%{expand:\\
-%{install_icon_72}}} %{?install_icon_96:%{expand:\\
-%{install_icon_96}}} %{?install_icon_128:%{expand:\\
-%{install_icon_128}}} %{?install_icon_150:%{expand:\\
-%{install_icon_150}}} %{?install_icon_192:%{expand:\\
-%{install_icon_192}}} %{?install_icon_256:%{expand:\\
-%{install_icon_256}}} %{?install_icon_310:%{expand:\\
-%{install_icon_310}}} %{?install_icon_512:%{expand:\\
-%{install_icon_512}}} %{?install_icon_1024:%{expand:\\
-%{install_icon_1024}}}")
+            rpm.define("__electron_icon_install %{quote:\\
+%{?install_icon_8}\\
+%{?install_icon_16}\\
+%{?install_icon_20}\\
+%{?install_icon_24}\\
+%{?install_icon_32}\\
+%{?install_icon_36}\\
+%{?install_icon_40}\\
+%{?install_icon_44}\\
+%{?install_icon_48}\\
+%{?install_icon_64}\\
+%{?install_icon_72}\\
+%{?install_icon_96}\\
+%{?install_icon_128}\\
+%{?install_icon_150}\\
+%{?install_icon_192}\\
+%{?install_icon_256}\\
+%{?install_icon_310}\\
+%{?install_icon_512}\\
+%{?install_icon_1024}}")
           elseif not rpm.isdefined("install_icon_" .. size) and not rpm.isdefined("__electron_icon_install") then
             if arg[2] then
-              rpm.define("__electron_icon_install %{expand:%{!?-v:%{expand:\\
-set +x}} \\
-echo \\"Installing icons.\\" \\
+              rpm.define('__electron_icon_install %{quote:\\
+%{!?-v:{ set +x ; } 2>/dev/null} \\
+echo "Installing icons." \\
 for size in 8 16 20 22 24 32 36 40 44 48 64 72 96 128 150 192 256 310 512 1024; do \\
-for icon in " .. table.concat(arg, " ") .. "; do \\
-if file $icon | grep \\"$size x $size\\" &>/dev/null; then \\
-echo -e \\"Found icon for size \\\\\\\\e[32m${size}x${size}\\\\\\\\e[0m.\\" >&2 %{!?-v:%{expand:\\
-set -x}} \\
-%{__install} -Dm644 $icon %{buildroot}%{_hicolordir}/${size}x${size}/apps/%{-i:%{-i*}}%{!?-i:%{name}}.png %{!?-v:%{expand:\\
-set +x}} \\
+for icon in ' .. table.concat(arg, ' ') .. '; do \\
+if %{__file} $icon | %{__grep} "$size x $size" &>/dev/null; then \\
+{ echo -e "Found icon for size \\\\\\\\e[32m${size}x${size}\\\\\\\\e[0m." ; } 2>dev/null \\
+%{!?-v:set -x} \\
+%{__install} -Dm644 $icon %{buildroot}%{_hicolordir}/${size}x${size}/apps/%{-i:%{-i*}}%{!?-i:%{name}}.png \\
+%{!?-v:{ set +x ; } 2>/dev/null} \\
 fi \\
 done \\
-done %{!?-v:%{expand:\\
-set -x}}}")
+done \\
+%{!?-v:set -x}}')
             else
-          rpm.define("__electron_icon_install %{expand:\\
-echo \\"Installing icons.\\" >&2 %{!?-v:%{expand:\\
-set +x}} \\
+          rpm.define('__electron_icon_install %{quote:\\
+{ echo "Installing icons." } 2>/dev/null \\
+%{!?-v:set +x} \\
 for size in 8 16 20 22 24 32 36 40 44 48 64 72 96 128 150 192 256 310 512 1024; do \\
-if file " .. arg[1] .. " | grep \\"$size x $size\\" &>/dev/null; then \\
-echo -e \\"Found icon for size \\\\\\\\e[32m${size}x${size}\\\\\\\\e[0m.\\" >&2 %{!?-v:%{expand:\\
-set -x}} \\
-%{__install} -Dm644 " .. arg[1] .. " %{buildroot}%{_hicolordir}/${size}x${size}/apps/%{-i:%{-i*}}%{!?-i:%{name}}.png %{!?-v:%{expand:\\
-set +x}} \\
+if %{__file} ' .. arg[1] .. ' | %{__grep} "$size x $size" &>/dev/null; then \\
+{ echo -e "Found icon for size \\\\\\\\e[32m${size}x${size}\\\\\\\\e[0m." ; } 2>/dev/null \\
+%{!?-v:set -x} \\
+%{__install} -Dm644 ' .. arg[1] .. ' %{buildroot}%{_hicolordir}/${size}x${size}/apps/%{-i:%{-i*}}%{!?-i:%{name}}.png \\
+%{!?-v:set +x} \\
 fi \\
-done %{!?-v:%{expand:\\
-set -x}}}")
+done \\
+%{!?-v:set -x}}')
             end
           end
         end
       elseif icon:find("%.svg") then
-      rpm.define("__electron_icon_install %{expand:\\
-echo \\"Installing icons.\\" >&2 \\
-echo -e \\"Found \\\\\\\\e[32mscalable (SVG)\\\\\\\\e[0m icon.\\" >&2 \\
-%{__install} -Dm644 " .. arg[1] .. " %{buildroot}%{_scalableiconsdir}/%{-i:%{-i*}}%{!?-i:%{name}}.svg}")
+      rpm.define('__electron_icon_install %{quote:\\
+{ echo "Installing icons." ; } 2>/dev/null \\
+{ echo -e "Found \\\\\\\\e[32mscalable (SVG)\\\\\\\\e[0m icon." ; } 2>/dev/null \\
+%{__install} -Dm644 ' .. arg[1] .. ' %{buildroot}%{_scalableiconsdir}/%{-i:%{-i*}}%{!?-i:%{name}}.svg}')
       else
         rpm.define("_app_icon_dir " .. arg[1])
       end
     end
-  end}                                                                                 \
-%{-l:%{expand:BUNDLED_LICENSE_DIR="$PWD/bundled_licenses"
-%{__mkdir} -p $BUNDLED_LICENSE_DIR
-find ./*/ -iname "*LICENSE*" -type f ! -name "*.zip" ! -name "*.js" ! -name "*.cjs" ! -path "./node_modules/*" ! -path "./*/node_modules/*" ! -path "./public/*" ! -name "$BUNDLED_LICENSE_DIR" ! -path "./$BUNDLED_LICENSE_DIR/*" -exec cp -p -t $BUNDLED_LICENSE_DIR {} +}} %{-I:%{expand:
-if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then %{?__electron_icon_install}%{!?__electron_icon_install:%{expand:
-echo "Installing icons." >&2 %{!?-v:%{expand:
-set +x}}
+  end}
+%{-l:BUNDLED_LICENSE_DIR="$PWD/bundled_licenses"
+%{__mkdir} $BUNDLED_LICENSE_DIR
+find ./*/ -iname "*LICENSE*" -type f ! -name "*.zip" ! -name "*.js" ! -name "*.cjs" ! -name "*.ts" ! -path "./node_modules/*" ! -path "./**/node_modules/*" ! -path "./public/*" ! -name "$BUNDLED_LICENSE_DIR" ! -path "./$BUNDLED_LICENSE_DIR/*" -exec %{__cp} -p -t $BUNDLED_LICENSE_DIR {} +}
+%{-I:
+if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then
+%{?__electron_icon_install}
+%{!?__electron_icon_install:
+{ echo "Installing icons." ; } 2>/dev/null
+%{!?-v:{ set +x ; } 2>/dev/null}
 for size in 8 16 20 22 24 32 36 40 44 48 64 72 96 128 150 192 256 310 512 1024; do
 for icon in %{!?_app_icon_dir:dist/.icon-set}%{?_app_icon_dir}/*.png; do
-if file $icon | grep "$size x $size" &>/dev/null; then
-echo -e "Found icon for size \\e[32m${size}x${size}\\e[0m." >&2
+if %{__file} $icon | %{__grep} "$size x $size" &>/dev/null; then
+{ echo -e "Found icon for size \\e[32m${size}x${size}\\e[0m." ; } 2>/dev/null
 %{__install} -Dm644 $icon %{buildroot}%{_hicolordir}/${size}x${size}/apps/%{-i:%{-i*}}%{!?-i:%{name}}.png
 fi
 done
-done %{!?-v:%{expand:
-set -x}}}}
-elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then %{?__electron_icon_install}%{!?__electron_icon_install:%{expand:
-echo "Installing icons." >&2 %{!?-v:%{expand:
-set +x}}
+done
+%{!?-v:set -x}}
+elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
+%{?__electron_icon_install}
+%{!?__electron_icon_install:
+{ echo "Installing icons." ; } 2>/dev/null
+%{!?-v:{ set +x ; } 2>/dev/null}
 for size in 8 16 20 22 24 32 36 40 44 48 64 72 96 128 150 192 256 310 512 1024; do
 for icon in %{!?_app_icon_dir:assets}%{?_app_icon_dir}/*icon.png; do
-if file $icon | grep "$size x $size" &>/dev/null; then
-echo -e "Found icon for size \\e[32m${size}x${size}\\e[0m." >&2 %{!?-v:%{expand:
-set -x}}
-%{__install} -Dm644 $icon %{buildroot}%{_hicolordir}/${size}x${size}/apps/%{-i:%{-i*}}%{!?-i:%{name}}.png %{!?-v:%{expand:
-set +x}}
+if %{__file} $icon | %{__grep} "$size x $size" &>/dev/null; then
+{ echo -e "Found icon for size \\e[32m${size}x${size}\\e[0m." ; } 2>/dev/null
+%{!?-v:{ set +x ; } 2>/dev/null}
+%{__install} -Dm644 $icon %{buildroot}%{_hicolordir}/${size}x${size}/apps/%{-i:%{-i*}}%{!?-i:%{name}}.png
+%{!?-v:{ set +x ; } 2>/dev/null}
 fi
 done
-done %{!?-v:%{expand:
-set -x}}}}
+done
+%{!?-v:set -x}}
 fi}}
+
+## Save Electron files for %%files
+%electron_save_files %{shrink:
+%{!?_electron_files_root:%{error:This macro will only work if used after %%electron_install.}}
+find %{_electron_files_root} -exec echo >> %{electron_files} {} \\;
+}
