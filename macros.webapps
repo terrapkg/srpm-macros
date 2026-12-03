@@ -23,12 +23,6 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 ## Define cache directory for Bun
 %_bun_cache_dir %{_bun_home}/install/cache
 
-## Define directory for Deno files
-%_deno_dir %{rpmbuilddir}/.deno
-
-## Define dependency install dir for Deno
-%_deno_install_root %{_deno_dir}/bin
-
 ## Common env vars for Bun
 ## While Bun itself doesn't use NPM env vars directly (and is its own JavaScript runtime independent to Node.js), some Node module build deps such as Electron Builder do
 %bun_common_envvars %{shrink:
@@ -42,6 +36,12 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 ## Build flags for Bun so they can be called independently to force our build config.
 %bun_config_opts --cache-dir=%{_bun_cache_dir}
 
+## Define directory for Deno files
+%_deno_dir %{rpmbuilddir}/.deno
+
+## Define dependency install dir for Deno
+%_deno_install_root %{_deno_dir}/bin
+
 ## Common env vars for Deno
 ## While Deno itself doesn't use NPM env vars directly (and is its own JavaScript runtime independent to Node.js), some Node module build deps such as Electron Builder do
 ## Preferably, DENO_JOBS would be set via something like a -j flag, but Deno only supports setting this via environment variable.
@@ -52,6 +52,17 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
   DENO_NO_UPDATE_CHECK=1
   DENO_JOBS=${RPM_BUILD_NCPUS}
   FORCE_COLOR=1
+}
+
+## Env vars to allow Deno to read by default.
+%__deno_config_envvars NPM_CONFIG_DEVDIR,NPM_CONFIG_USERCONFIG,NPM_CONFIG_GLOBALCONFIG,NPM_CONFIG_CACHE,NPM_CONFIG_LOGLEVEL,NPM_CONFIG_FUND,NPM_CONFIG_UPDATE_NOTIFIER,NPM_CONFIG_PREFER_OFFLINE,NPM_CONFIG_COLOR,NPM_CONFIG_INIT_MODULE,NO_UPDATE_NOTIFIER,ELECTRON_BUILDER_CACHE,EXTRA_TAGS,DENO_DIR,DENO_INSTALL_ROOT,DENO_NO_UPDATE_CHECK,DENO_JOBS,FORCE_COLOR,CARGO_HOME,RUSTC_BOOTSTRAP,RUSTFLAGS,CFLAGS,CXXFLAGS,FFLAGS,FCFLAGS,VALAFLAGS,LDFLAGS,LT_SYS_LIBRARY_PATH,CC,CXX,PYTHONPATH,GO111MODULE,V,VERBOSE,DESTDIR,LANG,RPM_SOURCE_DIR,RPM_BUILD_DIR,RPM_OPT_FLAGS,RPM_LD_FLAGS,RPM_ARCH,RPM_OS,RPM_BUILD_NCPUS,RPM_SPECPARTS_DIR,RPM_DOC_DIR,RPM_PACKAGE_NAME,RPM_PACKAGE_VERSION,RPM_PACKAGE_RELEASE,RPM_BUILD_ROOT,PKG_CONFIG_PATH,CONFIG_SITE,PATH,HOME,PWD
+
+## Build flags for Deno to allow it to read our env vars.
+## NOTE: These flags only work with Deno subcommands.
+%deno_config_opts %{shrink:
+  --allow-env="%{__deno_config_envvars}"
+  --allow-read="%{rpmbuilddir}/"
+  --allow-write="%{rpmbuilddir}/"
 }
 
 ## PNPM major version for use in other macros
@@ -100,7 +111,7 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 %__deno /usr/bin/env %{deno_common_envvars} /usr/bin/deno
 
 ## Remotely execute a JavaScript module from the NPM Registry or JavaScript Registry with Deno
-%__denox /usr/bin/env %{deno_common_envvars} /usr/bin/denox --allow-env
+%__denox /usr/bin/env %{deno_common_envvars} /usr/bin/denox
 
 ## Call PNPM with our build env vars
 %__pnpm %{shrink:
@@ -167,7 +178,6 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 
 ## Export JavaScript module related build flags globally if necessary for any reason.
 ## Based on Fedora's %%set_build_flags and can be used the same way or in combination with it.
-## Redefines $HOME if Electron is used! To undo this, export "HOME=$OLDHOME" after the build steps.
 ## Also creates a variable that can be called for our NPM, Bun, and Yarn build/config flags, similar to how Fedora supplies buildflags in both variables and macros.
 %set_javascript_build_flags %{trim:
 NPM_CONFIG_DEVDIR="${NPM_CONFIG_DEVDIR:-%{_npm_devdir}}" ; export NPM_CONFIG_DEVDIR ;
@@ -190,11 +200,10 @@ PNPM_HOME="${PNPM_HOME:-%{_pnpm_home}}" ; export PNPM_HOME ;
 YARN_CACHE_FOLDER="${YARN_CACHE_FOLDER:-%{_yarn_cache_dir}}" ; export YARN_CACHE_FOLDER ;
 NPM_OPTS="${NPM_OPTS:-%{npm_config_opts}}" ; export NPM_OPTS ;
 BUN_OPTS="${BUN_OPTS:-%{bun_config_opts}}" ; export BUN_OPTS ;
+DENO_OPTS="${DENO_OPTS:-%{deno_config_opts}}" ; export DENO-OPTS ;
 YARN_OPTS="${YARN_OPTS:-%{yarn_config_opts}}" ; export YARN_OPTS %[%{with electron} || %{with vendored_pnpm} ? ";" : ""]
 %{?with_electron:
-ELECTRON_BUILDER_CACHE="${ELECTRON_BUILDER_CACHE:-%{_electron_builder_cache_dir}}" ; export ELECTRON_BUILDER_CACHE ;
-OLDHOME="$HOME" ; export OLDHOME ;
-HOME="%{rpmbuilddir}" ; export HOME %{?with_vendored_pnpm:;}}
+ELECTRON_BUILDER_CACHE="${ELECTRON_BUILDER_CACHE:-%{_electron_builder_cache_dir}}" ; %{?with_vendored_pnpm:;}}
 %{?with_vendored_pnpm:
 PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
 }
@@ -225,6 +234,7 @@ PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
   --level=low
   --ignore-unfixable
   --socket
+  %{deno_config_opts}
 }
 
 ## For use in check section
@@ -281,6 +291,7 @@ PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
   %{!?1:%{error:deno approve-scripts requires package names.}}
   %{__deno} approve-scripts
   %{-l:--lockfile-only}
+  %{deno_config_opts}
   %*
 }
 
@@ -303,6 +314,7 @@ PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
 %deno_test(-) %{shrink:
   %{__deno} test
   --parallel
+  %{deno_config_opts}
   %*
 }
 
@@ -571,6 +583,7 @@ fi
   %{-F:install --force}
   %{-U:install}
   %{!?-F:%{!?-U:ci}}
+  %{deno_config_opts}
 } \
 %{!?-i:if [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
 %{shrink:
@@ -578,7 +591,8 @@ fi
   %{?__forge_prepare_appimage:
   %{__deno} install @reforged/maker-appimage
   --no-lock
-  --no-verify}
+  --no-verify
+  %{deno_config_opts}}}
 }
 fi}
 
@@ -602,7 +616,7 @@ fi}
 
   if opt.x then
     local arg_string = table.concat(arg, " ")
-    local dx = macros["__denox"]
+    local dx = rpm.expand("%{__denox} %{deno_config_opts}")
 
     for i, entry in ipairs(arg) do
       if entry:find("&&") then
@@ -640,10 +654,12 @@ fi}
       print(macros["__deno"] .. " task " .. script .. "\\n")
     end
   end} \
-%{-v:%{__denox} electron-vite build} \
+%{-v:%{__denox} %{deno_config_opts} electron-vite build} \
 if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then \
 %{shrink:
-  %{__denox} electron-builder
+  %{__denox}
+  %{deno_config_opts}
+  electron-builder
   --linux
   %{?__electron_target}
   %{!?__electron_target:--dir}
@@ -652,7 +668,9 @@ if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then \
 } \
 elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then \
 %{shrink:
-  %{__denox} electron-forge
+  %{__denox}
+  %{deno_config_opts}
+  electron-forge
   %{?__electron_target:make}
   %{!?__electron_target:package}
   --
@@ -662,7 +680,9 @@ elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then \
 } \
 elif [[ "$WEBAPP_BUILD_TOOL" == "Tauri" ]]; then \
 %{shrink:
-  %{__denox} tauri build
+  %{__denox}
+  %{deno_config_opts}
+  tauri build
   %{__tauri_common_opts}
   %{__cargo_parse_opts %{-f:-f%{-f*}}}
   --
