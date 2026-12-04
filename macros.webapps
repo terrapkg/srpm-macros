@@ -61,8 +61,8 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 ## NOTE: These flags only work with Deno subcommands.
 %deno_config_opts %{shrink:
   --allow-env="%{__deno_config_envvars}"
-  --allow-read="%{rpmbuilddir}/"
-  --allow-write="%{rpmbuilddir}/"
+  --allow-read=%{rpmbuilddir}/
+  --allow-write=%{rpmbuilddir}/
 }
 
 ## PNPM major version for use in other macros
@@ -234,7 +234,6 @@ PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
   --level=low
   --ignore-unfixable
   --socket
-  %{deno_config_opts}
 }
 
 ## For use in check section
@@ -583,7 +582,6 @@ fi
   %{-F:install --force}
   %{-U:install}
   %{!?-F:%{!?-U:ci}}
-  %{deno_config_opts}
 } \
 %{!?-i:if [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
 %{shrink:
@@ -591,8 +589,8 @@ fi
   %{?__forge_prepare_appimage:
   %{__deno} install @reforged/maker-appimage
   --no-lock
-  --no-verify
-  %{deno_config_opts}}}
+  --no-verify}
+  }
 }
 fi}
 
