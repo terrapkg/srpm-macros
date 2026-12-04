@@ -1,7 +1,7 @@
 ## Build flags for Node.js. Unlikely to need to be specified but can be.
 ## Currently not added to %%npm_common_envvars or %%set_javascript_build_flags, this may change in the future.
-## NOTE: These are "buildflags" instead of "config_opts" because they can be exported via the env var NODE_OPTIONS to work similarly to CFLAGS and similar.
-%build_nodeflags %{shrink:
+## NOTE: These are build_* instead of *_config_opts because they can be exported via the env var NODE_OPTIONS to work similarly to CFLAGS and similar env vars.
+%build_node_options %{shrink:
   --allow-fs-read=%{rpmbuilddir}/
   --allow-fs-write=%{rpmbuilddir}/
 }
