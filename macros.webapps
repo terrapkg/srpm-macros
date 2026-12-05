@@ -30,7 +30,6 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
   BUN_HOME=%{_bun_home}
   BUN_INSTALL_CACHE_DIR=%{_bun_cache_dir}
   BUN_RUNTIME_TRANSPILER_CACHE_PATH=%{_bun_cache_dir}
-  FORCE_COLOR=1
 }
 
 ## Build flags for Bun so they can be called independently to force our build config.
@@ -51,7 +50,6 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
   DENO_INSTALL_ROOT=%{_deno_install_root}
   DENO_NO_UPDATE_CHECK=1
   DENO_JOBS=${RPM_BUILD_NCPUS}
-  FORCE_COLOR=1
 }
 
 ## Env vars to allow Deno to read by default.
@@ -78,11 +76,34 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 ## SHOULD be unused but some builds may produce this
 %_pnpm_store %{_pnpm_home}/store
 
+%_pnpm_config_home %{_pnpm_home}/config
+
+%_pnpm_state %{_pnpm_home}/state
+
 ## Common env vars for PNPM
 ## While PNPM itself doesn't use NPM env vars directly, some Node module build deps such as Electron Builder do
+## Set the macro %%__pnpm_log_level to the value you want logs to run through to override PNPM's logging level separately from the NPM one.
+## Set the macro %%__pnpm_color to the value you want logs to run through to override PNPM's color output separately from the NPM one.
 %pnpm_common_envvars %{shrink:
   %{npm_common_envvars}
   PNPM_HOME=%{_pnpm_home}
+  PNPM_CONFIG_STORE_DIR=%{_pnpm_store}
+  PNPM_CONFIG_STATE_DIR=%{_pnpm_state}
+  PNPM_CONFIG_LOGLEVEL=%{?__pnpm_log_level}%{!?__pnpm_log_level:%{__npm_log_level}}
+  PNPM_CONFIG_COLOR=%{?__pnpm_color}%{!?__pnpm_color:%{__npm_color}}
+  PNPM_CONFIG_WORKSPACE_CONCURRENCY=${RPM_BUILD_NCPUS}
+  PNPM_CONFIG_PREFER_OFFLINE=true
+}
+
+## Build flags for PNPM so they can be called independently to force our build config.
+## WARNING: Commands you can use these for are a little funny with PNPM 10.
+%pnpm_config_opts %{shrink:
+  --store-dir=%{_pnpm_store}
+  %[%{_pnpm_major_version} < 11 ? "%{nil}" : "--state-dir=%{_pnpm_state}"]
+  --loglevel=%{?__pnpm_log_level}%{!?__pnpm_log_level:%{__npm_log_level}}
+  --color=%{?__pnpm_color}%{!?__pnpm_color:%{__npm_color}}
+  %[%{_pnpm_major_version} < 11 ? "%{nil}" : "--workspace-concurrency=${RPM_BUILD_NCPUS}"]
+  --prefer-offline=true
 }
 
 ## Yarn major version
@@ -133,20 +154,8 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 
 ## PNPM aliases available from PNPM 11 and newer
 ## These macros use Lua instead of RPM expressions because of the use of ""
-%__pn %{lua:
-  if tonumber(macros["_pnpm_major_version"]) < 11 then
-    print(macros["nil"])
-  else
-    print(rpm.expand('%{shrink:/usr/bin/env %{pnpm_common_envvars} %{?with_vendored_pnpm:PATH="%{_pnpm_home}/bin:$PATH" %{_pnpm_home}/bin/pn} %{!?with_vendored_pnpm:/usr/bin/pn}}'))
-  end
-}
-%__pnx %{lua:
-  if tonumber(macros["_pnpm_major_version"]) < 11 then
-    print(macros["nil"])
-  else
-    print(rpm.expand('%{shrink:/usr/bin/env %{pnpm_common_envvars} %{?with_vendored_pnpm:PATH="%{_pnpm_home}/bin:$PATH" %{_pnpm_home}/bin/pnx} %{!?with_vendored_pnpm:/usr/bin/pnx}}'))
-  end
-}
+%__pn %[%{_pnpm_major_version} < 11 ? "%{nil}" : "%{shrink:/usr/bin/env %{pnpm_common_envvars} %{?with_vendored_pnpm:PATH=\"%{_pnpm_home}/bin:$PATH\" %{_pnpm_home}/bin/pn} %{!?with_vendored_pnpm:/usr/bin/pn}}"]
+%__pnx %[%{_pnpm_major_version} < 11 ? "%{nil}" : "%{shrink:/usr/bin/env %{pnpm_common_envvars} %{?with_vendored_pnpm:PATH=\"%{_pnpm_home}/bin:$PATH\" %{_pnpm_home}/bin/pn} %{!?with_vendored_pnpm:/usr/bin/pn}}"]
 
 ## Call Yarn with our build env vars
 %__yarn %{shrink:
@@ -165,7 +174,7 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 ## Remotely execute a JavaScript module from the NPM Registry or JavaScript Registry with Yarn
 ## NOTE: Yarn DLX (Yarn's equivalent to NPX, PNPX, Bunx, and DX/Deno X) only exists in Yarn Berry!
 ## If you need to use this feature, make sure you use BuildRequires: yarnpkg-berry
-%__yarn_dlx %{__yarn} dlx
+%__yarn_dlx %[%{_yarn_major_version} <= 1 ? "%{nil}" : "%{__yarn} dlx"]
 
 ## ONLY use if PNPM is not usable from the repos for some reason
 # -v "Version." Choose a specific version of PNPM to vendor
@@ -180,27 +189,37 @@ echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 ## Based on Fedora's %%set_build_flags and can be used the same way or in combination with it.
 ## Also creates a variable that can be called for our NPM, Bun, and Yarn build/config flags, similar to how Fedora supplies buildflags in both variables and macros.
 %set_javascript_build_flags %{trim:
-NPM_CONFIG_DEVDIR="${NPM_CONFIG_DEVDIR:-%{_npm_devdir}}" ; export NPM_CONFIG_DEVDIR ;
 NPM_CONFIG_USERCONFIG="${NPM_CONFIG_USERCONFIG:-%{rpmbuilddir}/.npmrc}" ; export NPM_CONFIG_USERCONFIG ;
 NPM_CONFIG_GLOBALCONFIG="${NPM_CONFIG_GLOBALCONFIG:-%{rpmbuilddir}/npmrc}" ; export NPM_CONFIG_GLOBALCONFIG ;
+NPM_CONFIG_INIT_MODULE="${NPM_CONFIG_INIT_MODULE:-%{rpmbuilddir}/.npm-init.js}" ; export NPM_CONFIG_INIT_MODULE ;
 NPM_CONFIG_CACHE="${NPM_CONFIG_CACHE:-%{_npm_cache_dir}}" ; export NPM_CONFIG_CACHE ;
+NPM_CONFIG_DEVDIR="${NPM_CONFIG_DEVDIR:-%{_npm_devdir}}" ; export NPM_CONFIG_DEVDIR ;
 NPM_CONFIG_LOGLEVEL="${NPM_CONFIG_LOGLEVEL:-%{__npm_log_level}}" ; export NPM_CONFIG_LOGLEVEL ;
+NPM_CONFIG_COLOR="${NPM_CONFIG_COLOR:-%{__npm_color}}" ; export NPM_CONFIG_COLOR ;
 NPM_CONFIG_FUND="${NPM_CONFIG_FUND:-false}" ; export NPM_CONFIG_FUND ;
 NPM_CONFIG_UPDATE_NOTIFIER="${NPM_CONFIG_UPDATE_NOTIFIER:-false}" ; export NPM_CONFIG_UPDATE_NOTIFIER ;
-NPM_CONFIG_COLOR="${NPM_CONFIG_COLOR:-always}" ; export NPM_CONFIG_COLOR ;
-NPM_CONFIG_INIT_MODULE="${NPM_CONFIG_INIT_MODULE:-%{rpmbuilddir}/.npm-init.js}" ; export NPM_CONFIG_INIT_MODULE ;
+NPM_CONFIG_PREFER_OFFLINE="${NPM_CONFIG_PREFER_OFFLINE:-true}" ; export NPM_CONFIG_PREFER_OFFLINE ;
+NPM_NODE_EXECPATH="${NPM_NODE_EXECPATH:-%{?with_vendored_nodejs:$(find %{_nvm_dir}/versions/node/*/bin -name 'node')}%{!?with_vendored_nodejs:/usr/bin/node}}"; export NPM_NODE_EXECPATH ;
 BUN_HOME="${BUN_HOME:-%{_bun_home}}" ; export BUN_HOME ;
-BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-%{_bun_cache_dir}}" ; export BUN_INSTALL_CACHE_DIR \
+BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-%{_bun_cache_dir}}" ; export BUN_INSTALL_CACHE_DIR ;
 BUN_RUNTIME_TRANSPILER_CACHE_PATH="${BUN_RUNTIME_TRANSPILER_CACHE_PATH:-%{_bun_cache_dir}}" ; export BUN_RUNTIME_TRANSPILER_CACHE_PATH ;
 DENO_DIR="${DENO_DIR:-%{_deno_dir}}" ; export DENO_DIR ;
 DENO_INSTALL_ROOT="${DENO_INSTALL_ROOT:-%{_deno_install_root}}" ; export DENO_INSTALL_ROOT ;
 DENO_NO_UPDATE_CHECK="${DENO_NO_UPDATE_CHECK:-1}" ; export DENO_NO_UPDATE_CHECK ;
 DENO_JOBS="${DENO_JOBS:-${RPM_BUILD_NCPUS}}" ; export DENO_JOBS ;
 PNPM_HOME="${PNPM_HOME:-%{_pnpm_home}}" ; export PNPM_HOME ;
+PNPM_CONFIG_STORE_DIR="${PNPM_CONFIG_STORE_DIR=-%{_pnpm_store}}" ; export PNPM_CONFIG_STORE_DIR ;
+PNPM_CONFIG_STATE_DIR="${PNPM_CONFIG_STORE_DIR=-%{_pnpm_state}}" ; export PNPM_CONFIG_STATE_DIR ;
+PNPM_CONFIG_LOGLEVEL="${PNPM_CONFIG_LOGLEVEL:-%{?__pnpm_log_level}%{!?__pnpm_log_level:%{__npm_log_level}}}" ; export PNPM_CONFIG_LOGLEVEL ;
+PNPM_CONFIG_COLOR="${PNPM_CONFIG_COLOR:-%{?__pnpm_color}%{!?__pnpm_color:%{__npm_color}}}" ; export PNPM_CONFIG_COLOR ;
+PNPM_CONFIG_WORKSPACE_CONCURRENCY="${PNPM_CONFIG_WORKSPACE_CONCURRENCY:-${RPM_BUILD_NCPUS}}" ; export PNPM_CONFIG_WORKSPACE_CONCURRENCY ;
+PNPM_CONFIG_PREFER_OFFLINE="${PNPM_CONFIG_PREFER_OFFLINE:-true}" ; export PNPM_CONFIG_PREFER_OFFLINE ;
 YARN_CACHE_FOLDER="${YARN_CACHE_FOLDER:-%{_yarn_cache_dir}}" ; export YARN_CACHE_FOLDER ;
+NO_UPDATE_NOTIFIER="${NO_UPDATE_NOTIFIER:-1}" ; export NO_UPDATE_NOTIFIER ;
 NPM_OPTS="${NPM_OPTS:-%{npm_config_opts}}" ; export NPM_OPTS ;
 BUN_OPTS="${BUN_OPTS:-%{bun_config_opts}}" ; export BUN_OPTS ;
 DENO_OPTS="${DENO_OPTS:-%{deno_config_opts}}" ; export DENO-OPTS ;
+PNPM_OPTS="${PNPM_OPTS:-%{pnpm_config_opts}}" ; export PNPM_OPTS ;
 YARN_OPTS="${YARN_OPTS:-%{yarn_config_opts}}" ; export YARN_OPTS %[%{with electron} || %{with vendored_pnpm} ? ";" : ""]
 %{?with_electron:
 ELECTRON_BUILDER_CACHE="${ELECTRON_BUILDER_CACHE:-%{_electron_builder_cache_dir}}" ; %{?with_vendored_pnpm:;}}
@@ -211,7 +230,6 @@ PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
 ## For use in check section
 ## ONLY use if package uses bundled Node dependencies.
 ## NOTE: Technically Bun audit is a wrapper for NPM audit, however it unfortunately lacks the ability to FIX vulnerabilities
-## There is no timeline for this being implemented, but there is a tracking issue: https://github.com/oven-sh/bun/issues/20238
 ## For now, you need to fix vulnerabilities, please see %%npm_audit_fix
 # NOTE: While alarming, if the audit fails on a dependency that is NOT bundled in the final program, you can ignore it.
 %bun_audit() %{shrink:
@@ -220,6 +238,17 @@ PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
   %{bun_common_envvars}
   /usr/bin/bun
   audit
+}
+
+## Fix dependencies using PNPM.
+## WARNING: Does NOT support all the options NPM audit fix does. It may be preferable to use that instead.
+%bun_audit_fix() %{shrink:
+  /usr/bin/env
+  NPM_CONFIG_AUDIT_LEVEL=low
+  %{bun_common_envvars}
+  /usr/bin/bun
+  audit
+  fix
 }
 
 ## For use in check section
@@ -290,7 +319,6 @@ PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
   %{!?1:%{error:deno approve-scripts requires package names.}}
   %{__deno} approve-scripts
   %{-l:--lockfile-only}
-  %{deno_config_opts}
   %*
 }
 
@@ -326,6 +354,14 @@ PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}
 ## Run tests with Yarn
 %yarn_test(-) %{shrink:
   %{__yarn} test
+  %*
+}
+
+## Only works with Yarn Berry. Not needed for most things, but runs yarn workspaces foreach with our build config.
+%yarn_workspaces_foreach(-) %{shrink:
+  %{__yarn} workspaces foreach
+  -j${RPM_BUILD_NCPUS}
+  --verbose
   %*
 }
 
@@ -365,7 +401,7 @@ fi}
 # -f: "Features." TAURI ONLY. Features to enable in Tauri/Cargo.
 # -M: "Mode." Mode to use in Electron Vite builds.
 # -r: "Run." Project-specific scripts to run.
-# -V: "Vite." Directly execute Electron Vite. Has the same limitation as -E.
+# -V: "Vite." Directly execute Electron Vite. Has the same limitation as -B.
 %npm_build(BC:ef:M:r:V) \
 %{!?-e:%{!?-r:%{!?-B:%{error:Necessary build args not detected! This macro REQUIRES use of -e, -r, or -B.}}}} \
 %{lua:

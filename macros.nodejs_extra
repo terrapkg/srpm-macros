@@ -15,6 +15,9 @@
 ## Control log verbosity if desired. Defaults to "error" because NPM has a tendency to spam.
 %__npm_log_level error
 
+## Toggle if you want colored logs for NPM. This is "always" by default to make logs more readable.
+%__npm_color always
+
 ## Common env vars to be used for all NPM and descendents' macros
 ## NPM will default to the PROJECT SET config when environment variables are set in uppercase. This is intentional behavior and we don't override it as some build scripts rely on setting these variables to specific values. If you want to explicitly override all commands with these build flags, please use %%npm_config_opts in your calls to NPM.
 ## Checks if a webapp build framework macro has been detected, and if it has, appends either Electron or Cargo env vars.
@@ -22,17 +25,19 @@
 ## Reference: https://docs.npmjs.com/cli/v12/using-npm/config
 %npm_common_envvars %{shrink:
     %{use_webapp_builder}
-    NPM_CONFIG_DEVDIR=%{_npm_devdir}
     NPM_CONFIG_USERCONFIG=%{rpmbuilddir}/.npmrc
     NPM_CONFIG_GLOBALCONFIG=%{rpmbuilddir}/npmrc
+    NPM_CONFIG_INIT_MODULE=%{rpmbuilddir}/.npm-init.js
     NPM_CONFIG_CACHE=%{_npm_cache_dir}
+    NPM_CONFIG_DEVDIR=%{_npm_devdir}
     NPM_CONFIG_LOGLEVEL=%{__npm_log_level}
+    NPM_CONFIG_COLOR=%{__npm_color}
     NPM_CONFIG_FUND=false
     NPM_CONFIG_UPDATE_NOTIFIER=false
     NPM_CONFIG_PREFER_OFFLINE=true
-    NPM_CONFIG_COLOR=always
-    NPM_CONFIG_INIT_MODULE=%{rpmbuilddir}/.npm-init.js
+    NPM_NODE_EXECPATH=%{?with_vendored_nodejs:$(find %{_nvm_dir}/versions/node/*/bin -name 'node')}%{!?with_vendored_nodejs:/usr/bin/node}
     NO_UPDATE_NOTIFIER=1
+    FORCE_COLOR=1
     %{?with_electron:ELECTRON_BUILDER_CACHE=%{_electron_builder_cache_dir}}
     %{?with_tauri:CARGO_HOME=%{_cargo_home}
     %{!?with_rust_nightly:RUSTC_BOOTSTRAP=1}
@@ -45,13 +50,13 @@
 %npm_config_opts %{shrink:
   --userconfig=%{rpmbuilddir}/.npmrc
   --globalconfig=%{rpmbuilddir}/npmrc
+  --init-module=%{rpmbuilddir}/.npm-init.js
   --cache=%{_npm_cache_dir}
   --loglevel=%{__npm_log_level}
+  --color=%{__npm_color}
   --fund=false
   --update-notifier=false
   --prefer-offline=true
-  --color=always
-  --init-module=%{rpmbuilddir}/.npm-init.js
 }
 
 ## Define NVM cache/vendored Node.js install directory
