@@ -3,12 +3,13 @@
 # we want proper build reproducibility
 
 %cabal_ghc_version 9.12
-%cabal_ghc ghc-%{cabal_ghc_version}
-%cabal_ghc_pkg ghc-pkg-%{cabal_ghc_version}
+%__cabal_ghc ghc-%{cabal_ghc_version}
+%__cabal_ghc_pkg ghc-pkg-%{cabal_ghc_version}
 %cabal_buildrequires cabal-install ghc%{cabal_ghc_version} jq tavro
 %_cabal_home %{rpmbuilddir}/.cabal-home
 %cabal_targets exes
-%cabal_semaphore 1
+%__cabal_semaphore 1
+%__cabal_debuginfo 0
 
 %__cabal %{shrink:
   /usr/bin/env
@@ -25,7 +26,7 @@
   if rpm.vercmp(macros.cabal_ghc_version, "9.12") >= 0 then
     table.insert(opts, "-fobject-determinism")
   end
-  local keep_debug_flags = rpm.isdefined("cabal_debuginfo")
+  local keep_debug_flags = rpm.expand("%{__cabal_debuginfo}") == "1"
   for flag in rpm.expand("%{build_cflags}"):gmatch("%S+") do
     if keep_debug_flags or not flag:match("^%-g") then
       table.insert(opts, "-optc" .. flag)
@@ -43,7 +44,7 @@
 }
 
 %cabal_set_build_flags \
-%{!?cabal_debuginfo:%global debug_package %{nil}} \
+%{expand:%[%{__cabal_debuginfo} ? "" : "%%global debug_package %%{nil}"]} \
 %global _lto_cflags %{nil} \
 %global __brp_strip_lto %{nil} \
 %global _hardened_ldflags %{nil} \
@@ -82,14 +83,14 @@ if [ -z "$index_state" ]; then \
 fi
 
 %__cabal_unpin_ghc_shipped_packages \
-for pkg_id in $(%{cabal_ghc_pkg} list --global --simple-output); do \
+for pkg_id in $(%{__cabal_ghc_pkg} list --global --simple-output); do \
   pkg_name="${pkg_id%%-*}" \
   pkg_ver="${pkg_id##*-}" \
   sed -i -E "s/any[.]$pkg_name ==$pkg_ver(,|$)/any.$pkg_name installed\\\1/" cabal.project.freeze \
 done
 
 %__cabal_enable_semaphore %{lua:
-  if tonumber(rpm.expand("0%{?cabal_semaphore}")) == 0 then return end
+  if tonumber(rpm.expand("0%{?__cabal_semaphore}")) == 0 then return end
   local version = rpm.expand("%{?_cabal_stable_version}")
   if version ~= "" and rpm.vercmp(version, "3.12") >= 0 then
     print("echo 'semaphore: True' >> cabal.project.local")
@@ -123,8 +124,8 @@ if [ "$index_state" != HEAD ]; then \
   echo "index-state: hackage.haskell.org $index_state" >> cabal.project.local \
 fi \
 cat >> cabal.project.local <<'EOF'\
-with-compiler: %{cabal_ghc}\
-with-hc-pkg: %{cabal_ghc_pkg}\
+with-compiler: %{__cabal_ghc}\
+with-hc-pkg: %{__cabal_ghc_pkg}\
 jobs: %{_smp_build_ncpus}\
 tests: False\
 benchmarks: False\
@@ -148,7 +149,7 @@ echo 'reject-unconstrained-dependencies: all' >> cabal.project.local \
 
 %cabal_build_online(-) %__cabal build --offline %* %{cabal_targets}
 
-%__cabal_plan dist-newstyle/cache/plan.json
+%_cabal_plan dist-newstyle/cache/plan.json
 
 %cabal_install_bin_online() %{lua:
   for _, bin in ipairs(arg) do
@@ -157,7 +158,7 @@ echo 'reject-unconstrained-dependencies: all' >> cabal.project.local \
 }
 
 %cabal_install_bins_online() %{shrink:
-  jq -r '."install-plan"[] | select(.style == "local" and has("bin-file")) | ."bin-file"' %{__cabal_plan} |
+  jq -r '."install-plan"[] | select(.style == "local" and has("bin-file")) | ."bin-file"' %{_cabal_plan} |
   xargs -r -d '\\n' -I{} find {} -maxdepth 0 -type f -executable 2>/dev/null |
   xargs -r -d '\\n' %{__install} -Dpm755 -t %{buildroot}%{_bindir}
 }
@@ -171,7 +172,7 @@ echo 'reject-unconstrained-dependencies: all' >> cabal.project.local \
   %{__tavro_bin}
 }
 
-# licenses come from tavro, which reads %%{__cabal_plan} and only counts packages linked into the executables.
+# licenses come from tavro, which reads %%{_cabal_plan} and only counts packages linked into the executables.
 # -c NAME looks at one component, like exe:foo, instead of every executable
 %cabal_license_online(c:) %{__tavro} --cabal %{-c:--component %{-c*}} . %*
 
