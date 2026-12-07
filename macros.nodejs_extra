@@ -4,6 +4,7 @@
 %build_node_options %{shrink:
   --allow-fs-read=%{rpmbuilddir}/
   --allow-fs-write=%{rpmbuilddir}/
+  %{?_pkg_extra_node_options}
 }
 
 ## Define cache directory for NPM
