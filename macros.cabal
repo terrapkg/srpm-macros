@@ -116,13 +116,13 @@ done
 update_log="$(%__cabal update hackage.haskell.org)" \
 echo "$update_log" \
 latest_index_state="$(echo "$update_log" | sed -nE 's/^The index-state is set to ([^ ]+)[.]$/\\1/p')" \
-if [ "$index_state" != HEAD ]; then \
-  if [ -n "$latest_index_state" ] && [ "$(printf '%%s\\n' "$index_state" "$latest_index_state" | sort | tail -n1)" != "$latest_index_state" ]; then \
-    { echo "warning: %%cabal_index_state $index_state is newer than Hackage's latest index-state, using $latest_index_state" ; } 2>/dev/null \
-    index_state="$latest_index_state" \
-  fi \
-  echo "index-state: hackage.haskell.org $index_state" >> cabal.project.local \
+if [ "$index_state" = HEAD ] && [ -n "$latest_index_state" ]; then \
+  index_state="$latest_index_state" \
+elif [ -n "$latest_index_state" ] && [ "$index_state" != HEAD ] && [ "$(printf '%%s\\n' "$index_state" "$latest_index_state" | sort | tail -n1)" != "$latest_index_state" ]; then \
+  { echo "warning: %%cabal_index_state $index_state is newer than Hackage's latest index-state, using $latest_index_state" ; } 2>/dev/null \
+  index_state="$latest_index_state" \
 fi \
+echo "index-state: hackage.haskell.org $index_state" >> cabal.project.local \
 cat >> cabal.project.local <<'EOF'\
 with-compiler: %{__cabal_ghc}\
 with-hc-pkg: %{__cabal_ghc_pkg}\
@@ -145,7 +145,7 @@ if [ ! -f cabal.project.freeze ]; then \
 fi \
 echo 'reject-unconstrained-dependencies: all' >> cabal.project.local \
 %{__cabal_enable_semaphore}\
-%__cabal build --only-download %{cabal_targets}
+%{!?cabal_regenerate_freeze:%__cabal build --only-download %{cabal_targets}}
 
 %cabal_build_online(-) %__cabal build --offline %* %{cabal_targets}
 
