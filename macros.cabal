@@ -78,8 +78,8 @@ if [ -n "$freeze_index_state" ] && [ -n "$spec_index_state" ]; then \
 fi \
 index_state="${freeze_index_state:-$spec_index_state}" \
 if [ -z "$index_state" ]; then \
-  echo 'error: set %%cabal_index_state or pass a cabal.project.freeze that has an index-state' >&2 \
-  exit 1 \
+  { echo 'error: set %%cabal_index_state or pass a cabal.project.freeze that has an index-state' \
+  exit 1 ; } 2>/dev/null \
 fi
 
 %__cabal_unpin_ghc_shipped_packages \
@@ -144,8 +144,8 @@ EOF\
 if [ ! -f cabal.project.freeze ]; then \
   %__cabal freeze \
   %__cabal_unpin_ghc_shipped_packages\
-  echo "generated $PWD/cabal.project.freeze, ship it as a Source and pass it with -f to pin the plan:" >&2 \
-  cat cabal.project.freeze >&2 \
+  { echo "generated $PWD/cabal.project.freeze, ship it as a Source and pass it with -f to pin the plan:" \
+  cat cabal.project.freeze ; } 2>/dev/null \
 fi \
 echo 'reject-unconstrained-dependencies: all' >> cabal.project.local \
 %{__cabal_enable_semaphore}\
