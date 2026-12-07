@@ -12,11 +12,6 @@ elif %{__cat} package.json | %{__grep} tauri &>/dev/null; then \
 fi \
 echo "$WEBAPP_BUILD_TOOL" > %{__webapp_tool_file} ; } 2>/dev/null
 
-## Hacky runtime check
-%use_webapp_builder() \
-%bcond electron %["%(%{__cat} %{__webapp_tool_file} 2>/dev/null)" == "Electron Builder" || "%(%{__cat} %{__webapp_tool_file} 2>/dev/null)" == "Electron Forge"] \
-%bcond tauri %["%(%{__cat} %{__webapp_tool_file} 2>/dev/null)" == "Tauri"]
-
 ## Define home for Bun files
 %_bun_home %{rpmbuilddir}/.bun
 
@@ -220,8 +215,8 @@ NPM_OPTS="${NPM_OPTS:-%{npm_config_opts}}" ; export NPM_OPTS ;
 BUN_OPTS="${BUN_OPTS:-%{bun_config_opts}}" ; export BUN_OPTS ;
 DENO_OPTS="${DENO_OPTS:-%{deno_config_opts}}" ; export DENO-OPTS ;
 PNPM_OPTS="${PNPM_OPTS:-%{pnpm_config_opts}}" ; export PNPM_OPTS ;
-YARN_OPTS="${YARN_OPTS:-%{yarn_config_opts}}" ; export YARN_OPTS %[%{with electron} || %{with vendored_pnpm} ? ";" : ""]
-%{?with_electron:
+YARN_OPTS="${YARN_OPTS:-%{yarn_config_opts}}" ; export YARN_OPTS %[%{without tauri} || %{with vendored_pnpm} ? ";" : ""]
+%{!?with_tauri:
 ELECTRON_BUILDER_CACHE="${ELECTRON_BUILDER_CACHE:-%{_electron_builder_cache_dir}}" ; %{?with_vendored_pnpm:;}}
 %{?with_vendored_pnpm:
 PATH="%{_pnpm_home}/bin:$PATH" ; export PATH}

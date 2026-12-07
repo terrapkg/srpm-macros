@@ -55,7 +55,8 @@ wget}
 %{!?-n:%{!?-N:%{!?_tauri_subdir:%global _tauri_subdir src-tauri}}}
 %{?_tauri_subdir:cd %{_tauri_subdir}}} \
 %cargo_prep_online %{-u} \
-%{?_tauri_subdir:cd $OLDPWD}
+%{?_tauri_subdir:cd $OLDPWD} \
+%bcond tauri 1
 
 ## Pulls in BuildRequires that should cover most Tauri builds and checks for non-Cargo dependencies.
 # -a: "All/additional." Additional build deps that may be needed specifically for when building with NPM.

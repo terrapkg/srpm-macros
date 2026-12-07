@@ -38,7 +38,7 @@
     NPM_NODE_EXECPATH=%{?with_vendored_nodejs:$(find %{_nvm_dir}/versions/node/*/bin -name 'node')}%{!?with_vendored_nodejs:/usr/bin/node}
     NO_UPDATE_NOTIFIER=1
     FORCE_COLOR=1
-    %{?with_electron:ELECTRON_BUILDER_CACHE=%{_electron_builder_cache_dir}}
+    %{!?with_tauri:ELECTRON_BUILDER_CACHE=%{_electron_builder_cache_dir}}
     %{?with_tauri:CARGO_HOME=%{_cargo_home}
     %{!?with_rust_nightly:RUSTC_BOOTSTRAP=1}
     %{?with_vendored_rust:RUSTUP_HOME=%{_rustup_home}
