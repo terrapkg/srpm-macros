@@ -99,6 +99,10 @@ done
   end
 }
 
+# cabal prints a Downloading and a Downloaded line for every package, so only the Downloaded one is kept.
+# pipefail keeps cabal's exit status
+%__cabal_download ( set -o pipefail ; %__cabal build --only-download %{cabal_targets} | sed '/^Downloading /d' )
+
 # the freeze file pins everything, including the index-state.
 # %%cabal_index_state is only needed when there's no freeze yet. for example:
 #   %%global cabal_index_state 2026-11-20T00:00:00Z
@@ -145,9 +149,9 @@ if [ ! -f cabal.project.freeze ]; then \
 fi \
 echo 'reject-unconstrained-dependencies: all' >> cabal.project.local \
 %{__cabal_enable_semaphore}\
-%{!?cabal_regenerate_freeze:%__cabal build --only-download %{cabal_targets}}
+%{!?cabal_regenerate_freeze:%__cabal_download}
 
-%cabal_build_online(-) %__cabal build --offline %* %{cabal_targets}
+%cabal_build_online(-) %__cabal build %* %{cabal_targets}
 
 %_cabal_plan dist-newstyle/cache/plan.json
 
