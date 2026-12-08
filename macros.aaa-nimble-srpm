@@ -1,5 +1,5 @@
 # Pull in our Nim macros if they are not installed.
-%nimble_generate_buildrequires(-) echo "terra-nim-macros"
+%nimble_generate_buildrequires(-) echo "terra-nim-rpm-macros"
 
 # Handle BuildSystem setup
 %buildsystem_nimble_prep() %autosetup -C -p1
