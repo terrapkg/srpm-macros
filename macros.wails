@@ -1,0 +1,11 @@
+%__wails /usr/bin/wails
+
+%wails_build(-) \
+%set_javascript_build_flags \
+%__wails build %**
+
+%__wails3 /usr/bin/wails3
+
+%wails3_build(-) \
+%set_javascript_build_flags \
+%__wails3 build %**

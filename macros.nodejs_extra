@@ -25,7 +25,6 @@
 ## For more information on the differences between uppercase and lowercase environment variables in Node.js and NPM, see https://github.com/npm/npm/issues/14528
 ## Reference: https://docs.npmjs.com/cli/v12/using-npm/config
 %npm_common_envvars %{shrink:
-    %{use_webapp_builder}
     NPM_CONFIG_USERCONFIG=%{rpmbuilddir}/.npmrc
     NPM_CONFIG_GLOBALCONFIG=%{rpmbuilddir}/npmrc
     NPM_CONFIG_INIT_MODULE=%{rpmbuilddir}/.npm-init.js

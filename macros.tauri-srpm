@@ -1,0 +1,36 @@
+## See: %%{rust_arches} which are basically all the arches Fedora currently supports, at this moment this is falling back to raw %%_target_cpu
+#%%tauri_arches %%{x86_64} %%{ix86} %%{arm} %%{arm64} %%{riscv64} %%{mips} %%{power64} s390x sparc64 sparc64v
+
+## Build requirements for Tauri packages
+## Usage if not using Mock with %%generate_buildrequires:
+# BuildRequires: %%{tauri_buildrequires}
+# BuildRequires: %%{tauri_buildrequires -a}
+# BuildRequires: %%{tauri_buildrequires -t}
+# BuildRequires: %%{tauri_buildrequires -at}
+# -a: "Additional." Additional build deps that may be needed specifically for when building with NPM.
+# -t: "Tauri." Pull Tauri itself.
+%tauri_buildrequires(at) %{shrink:\
+%{!?with_vendored_rust:cargo}
+cargo-rpm-macros
+curl
+desktop-file-utils
+gcc
+gcc-c++
+glibc-devel
+libappindicator-gtk3-devel
+librsvg2-devel
+libxdo-devel
+nodejs
+%{-a:nodejs-devel
+nodejs-full-i18n}
+nodejs-npm
+%{-a:nodejs-packaging}
+make
+openssl-devel
+pkgconf
+%{!?with:vendored_rust:rust}
+rust-srpm-macros
+%{-t:tauri}
+%{-a:typescript}
+webkit2gtk4.1-devel
+wget}
