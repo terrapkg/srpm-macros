@@ -117,7 +117,7 @@ done
 %{-u:%{__rm} -f cabal.project.freeze} \
 %{?cabal_regenerate_freeze:%{__rm} -f cabal.project.freeze} \
 %__cabal_resolve_index_state\
-update_log="$(%__cabal update hackage.haskell.org)" \
+update_log="$(%__cabal update -w %{__cabal_ghc} hackage.haskell.org)" \
 echo "$update_log" \
 latest_index_state="$(echo "$update_log" | sed -nE 's/^The index-state is set to ([^ ]+)[.]$/\\1/p')" \
 if [ "$index_state" = HEAD ] && [ -n "$latest_index_state" ]; then \
