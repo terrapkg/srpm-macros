@@ -167,7 +167,7 @@ fi
   audit
 }
 
-## Fix dependencies using PNPM.
+## Fix dependencies using Bun.
 ## WARNING: Does NOT support all the options NPM audit fix does. It may be preferable to use that instead.
 %bun_audit_fix() %{shrink:
   /usr/bin/env
