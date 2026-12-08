@@ -335,5 +335,5 @@ fi}}
 ## Save Electron files for %%files
 %electron_save_files %{shrink:
 %{!?_electron_files_root:%{error:This macro will only work if used after %%electron_install.}}
-find %{_electron_files_root} -exec sh -c 'echo "$@" | sed "/.*LICENSE.*/ s/./%license &/"' '$@' >> %{electron_files} {} \\;
+find %{_electron_files_root} -exec sh -c 'echo "$@" | %{__sed} "/.*LICENSE.*/ s/./%license &/"' '$@' >> %{electron_files} {} \\;
 }
