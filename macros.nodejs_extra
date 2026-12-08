@@ -7,77 +7,8 @@
   %{?_pkg_extra_node_options}
 }
 
-## Define cache directory for NPM
-%_npm_cache_dir %{rpmbuilddir}/.npm
-
-## Set where development libraries that actually adhere to this env var store their development files
-%_npm_devdir %{rpmbuilddir}/.npm-dev
-
-## Control log verbosity if desired. Defaults to "error" because NPM has a tendency to spam.
-%__npm_log_level error
-
-## Toggle if you want colored logs for NPM. This is "always" by default to make logs more readable.
-%__npm_color always
-
-## Common env vars to be used for all NPM and descendents' macros
-## NPM will default to the PROJECT SET config when environment variables are set in uppercase. This is intentional behavior and we don't override it as some build scripts rely on setting these variables to specific values. If you want to explicitly override all commands with these build flags, please use %%npm_config_opts in your calls to NPM.
-## Checks if a webapp build framework macro has been detected, and if it has, appends either Electron or Cargo env vars.
-## For more information on the differences between uppercase and lowercase environment variables in Node.js and NPM, see https://github.com/npm/npm/issues/14528
-## Reference: https://docs.npmjs.com/cli/v12/using-npm/config
-%npm_common_envvars %{shrink:
-    NPM_CONFIG_USERCONFIG=%{rpmbuilddir}/.npmrc
-    NPM_CONFIG_GLOBALCONFIG=%{rpmbuilddir}/npmrc
-    NPM_CONFIG_INIT_MODULE=%{rpmbuilddir}/.npm-init.js
-    NPM_CONFIG_CACHE=%{_npm_cache_dir}
-    NPM_CONFIG_DEVDIR=%{_npm_devdir}
-    NPM_CONFIG_LOGLEVEL=%{__npm_log_level}
-    NPM_CONFIG_COLOR=%{__npm_color}
-    NPM_CONFIG_FUND=false
-    NPM_CONFIG_UPDATE_NOTIFIER=false
-    NPM_CONFIG_PREFER_OFFLINE=true
-    NPM_NODE_EXECPATH=%{?with_vendored_nodejs:$(find %{_nvm_dir}/versions/node/*/bin -name 'node')}%{!?with_vendored_nodejs:/usr/bin/node}
-    NO_UPDATE_NOTIFIER=1
-    FORCE_COLOR=1
-    %{!?with_tauri:ELECTRON_BUILDER_CACHE=%{_electron_builder_cache_dir}}
-    %{?with_tauri:CARGO_HOME=%{_cargo_home}
-    %{!?with_rust_nightly:RUSTC_BOOTSTRAP=1}
-    %{?with_vendored_rust:RUSTUP_HOME=%{_rustup_home}
-    PATH="%{_cargo_home}/bin:$PATH"}
-    RUSTFLAGS='%{build_rustflags}'}
-}
-
-## Build flags for NPM so they can be called independently to force our build config.
-%npm_config_opts %{shrink:
-  --userconfig=%{rpmbuilddir}/.npmrc
-  --globalconfig=%{rpmbuilddir}/npmrc
-  --init-module=%{rpmbuilddir}/.npm-init.js
-  --cache=%{_npm_cache_dir}
-  --loglevel=%{__npm_log_level}
-  --color=%{__npm_color}
-  --fund=false
-  --update-notifier=false
-  --prefer-offline=true
-}
-
 ## Define NVM cache/vendored Node.js install directory
 %_nvm_dir %{rpmbuilddir}/.nvm
-
-## Call NPM with our build env vars
-%__npm %{shrink:
-  /usr/bin/env
-  %{npm_common_envvars}
-  %{?with_vendored_nodejs:%{__nvm} exec default npm --}
-  %{!?with_vendored_nodejs:/usr/bin/npm}
-}
-
-## Remotely execute a Node module from the NPM Registry or JavaScript Registry with NPM
-## NOTE: NPX can escape the variables of the main shell in some situations. It may be necessary to call NPM from NPX with %%npm_config_opts set for consistent behavior.
-%__npx %{shrink:
-  /usr/bin/env
-  %{npm_common_envvars}
-  %{?with_vendored_nodejs:%{__nvm} exec default npx --}
-  %{!?with_vendored_nodejs:/usr/bin/npx}
-}
 
 ## Macro to make sure system installed NVM uses the correct directory when used in %%vendor_nodejs.
 %__nvm /usr/bin/env NVM_DIR=%{_nvm_dir} /usr/bin/nvm
@@ -137,7 +68,7 @@ cd $OLDPWD
 
 ## Install package to %%nodejs_sitelib or %%nodejs_sitearch.
 # -s: "Symlink." Install bindir symlink as a different name than the %%npm_name.
-%npm_install(s:) %{shrink: \
+%node_module_install(s:) %{shrink: \
   %{!?npm_name:%{error:Package has not been prepped! Please run %%node_module_prep first.}}
   %{!?buildsubdir:%{error:Package has not been prepped! Please run %%node_module_prep first.}}
 } \
@@ -155,39 +86,6 @@ fi  \
 %{__mkdir} -p %{buildroot}%{_bindir} \
 %{__cp} -r ./* -t $BUILDINSTALLDIR \
 %{__ln_s}f $INSTALLDIR/bin/%{npm_name}$_js %{buildroot}%{_bindir}/%{-s*}%{!?-s:%{npm_name}}
-
-## Best used in check section
-## This will fail if ANY security vulnerabilities are found. It SHOULD NOT fail for other issues.
-%npm_audit()  \
-   ( \
-   set -euo pipefail \
-   %{__npm} audit --audit-level=low \
-   )
-
-## Best used in prep section if check fails
-## Reference: https://docs.npmjs.com/cli/v11/commands/npm-audit
-## LIMITATION: Cannot be used for packages that would require a package lock as you can't lock packages installed with the -g flag
-# -d can be used to check what it will do before running, especially if using -f
-# -f should ONLY be used if absolutely necessary and SHOULD be tested locally on the module first, as it will potentially break dependencies
-%npm_audit_fix(dfo:O:p) \
-   ( \
-   set -euo pipefail \
-   %{shrink:
-   %{__npm} audit fix
-   %{-d:--dry-run}
-   %{-f:--force}
-   %{-o:--omit=%{-o*}}
-   %{-O:--only=%{-O*}}
-   %{-p:--package-lock-only}
-   %*
-} \
-)
-
-## Run tests with NPM
-%npm_test(-) %{shrink:
-  %{__npm} test
-  %*
-}
 
 ## Below require nodejs-license-checker as a build dep
 

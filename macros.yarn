@@ -1,0 +1,170 @@
+## Yarn major version
+%_yarn_major_version %(%{__yarn} --version | %{__sed} 's#^\\([0-9]\\+\\).*#\\1#')
+
+## Define cache directory for Yarn
+%_yarn_cache_dir %{rpmbuilddir}/.yarn
+
+## Common env vars for Yarn
+## While Yarn itself doesn't use NPM env vars directly, some Node module build deps such as Electron Builder do
+%yarn_common_envvars %{shrink:
+  %{npm_common_envvars}
+  YARN_CACHE_FOLDER=%{_yarn_cache_dir}
+}
+
+## Build flags for Yarn so they can be called independently to force our build config.
+%yarn_config_opts %[%{_yarn_major_version} <= 1 ? "--cache-folder=%{_yarn_cache_dir}" : "%{nil}"]
+
+## Call Yarn with our build env vars
+%__yarn %{shrink:
+  /usr/bin/env
+  %{yarn_common_envvars}
+  /usr/bin/yarn
+}
+
+## Alternate Yarn command
+%__yarnpkg %{shrink:
+  /usr/bin/env
+  %{yarn_common_envvars}
+  /usr/bin/yarnpkg
+}
+
+## Remotely execute a JavaScript module from the NPM Registry or JavaScript Registry with Yarn
+## NOTE: Yarn DLX (Yarn's equivalent to NPX, PNPX, Bunx, and DX/Deno X) only exists in Yarn Berry!
+## If you need to use this feature, make sure you use BuildRequires: yarnpkg-berry
+%__yarn_dlx %[%{_yarn_major_version} <= 1 ? "%{nil}" : "%{__yarn} dlx"]
+
+## Only works with Yarn Berry. Not needed for most things, but runs yarn workspaces foreach with our build config.
+%yarn_workspaces_foreach(-) %{shrink:
+  %{__yarn} workspaces foreach
+  -j${RPM_BUILD_NCPUS}
+  --verbose
+  %*
+}
+
+# -i: "Install (only)." Allows the macro to only run the builder detection step once or to just entirely skip the builder detection.
+# -N: --no-lockfile. Should NOT be used unless necessary. Only works on Yarn v1.
+# -U: "Unlocked." Does not strictly follow the lockfile. Should NOT be used unless necessary.
+%yarn_prep(iNU) \
+%{!?-i:%detect_webapp_builder} \
+%{shrink:
+  %{-N:%{-U:%{error:Cannot use both -N and -U!}}}
+  %{-U:%{-N:%{error:Cannot use both -N and -U!}}}
+  %{-N:{ echo -e "\\e[33mWARNING:\\e[0m Ignoring lockfile. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
+  %{-U:{ echo -e "\\e[33mWARNING:\\e[0m Installing unlocked dependencies. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
+} \
+%{shrink:
+  %{!?-N:%{!?-U:%{__yarn} install %[%{_yarn_major_version} <= 1 ? "--frozen-lockfile" : "--immutable"]}}
+  %{!?-U:%{!?-N:%{__yarn} install %[%{_yarn_major_version} <= 1 ? "--frozen-lockfile" : "--immutable"]}}
+  %{-N:%[%{_yarn_major_version} <= 1 ? "--no-lockfile" : "%{error:yarnpkg-berry no longer supports --no-lockfile}"]}
+  %{-U:%{__yarn} install}
+} \
+%{!?-i:if [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
+%{shrink:
+  %{?set_electron_forge_targets}
+  %{?__forge_prepare_appimage:
+  %{__yarn} install @reforged/maker-appimage
+  --no-lockfile}
+}
+fi}
+
+
+## Capital letters denote potentially risky build options as they may change intended build behavior.
+# -e: "Exec." Execute commands though Yarn directly. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands. You can use standard shell command separators, "&&" and ";", to separate commands.
+# -f: "Features." TAURI ONLY. Features to enable in Tauri/Cargo.
+# -F: "Frozen lockfile." Build with a frozen lockfile.
+# -N: "No frozen lockfile." Override a project's frozen lockfile to build with an unfrozen one.
+# -r: "Run." Project-specific scripts to run. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands.
+# -v: "Vite." Run electron-vite builds.
+%yarn_build(ef:FNr:v) \
+%{lua:
+  function split(arguments, split_pattern)
+    local arg_list = {}
+    local pattern = '([^'..split_pattern..']+)'
+    string.gsub(arguments, pattern, function(value) arg_list[#arg_list + 1] =     value;  end);
+    return arg_list
+  end
+
+  if opt.e then
+    local exec = rpm.expand("%{__yarn} exec")
+    local arg_string = table.concat(arg, " ")
+
+    for i, entry in ipairs(arg) do
+      if entry:find("&&") then
+        cmds = split(arg_string, "&&")
+      elseif entry:find(";") then
+        cmds = split(arg_string, ";")
+      end
+    end
+
+    if cmds then
+      for i, cmd in ipairs(cmds) do
+        if not cmd:find("^ ") then
+          print(exec .. " " .. cmd .. "\\n")
+        else
+          print(exec .. cmd .. "\\n")
+        end
+      end
+    else
+      print(exec)
+      for i, cmd in ipairs(arg) do
+        print(" " .. cmd)
+      end
+      print("\\n")
+    end
+  end
+  if opt.r then
+    local scripts = split(macros["-r*"], ",")
+    for i, script in ipairs(scripts) do
+      print(macros["__yarn"] .. " run " .. script .. "\\n")
+    end
+  end} \
+%{-v:%{__yarn} electron-vite build} \
+WEBAPP_BUILD_TOOL="$(%{__cat} %{__webapp_tool_file})" \
+if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then \
+%{shrink:
+  %{__yarn} electron-builder
+  --linux
+  %{?__electron_target}
+  %{!?__electron_target:--dir}
+  --%{_electron_cpu}
+  %{?__electron_builder_publish:--publish=%{__electron_builder_publish}}
+} \
+elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then \
+%{shrink:
+  %{__yarn} electron-forge
+  %{?__electron_target:make}
+  %{!?__electron_target:package}
+  --
+  --platform="linux"
+  --arch="%{_electron_cpu}"
+  %{?__electron_target:--targets="%{__forge_maker}"}
+} \
+elif [[ "$WEBAPP_BUILD_TOOL" == "Tauri" ]]; then \
+%{shrink:
+  %{__yarn} tauri build
+  %{__tauri_common_opts}
+  %{__cargo_parse_opts %{-f:-f%{-f*}}}
+  --
+  %{__cargo_common_opts}
+  %{__cargo_parse_opts %{-f:-f%{-f*}}}
+  --profile rpm} \
+fi
+
+## For use in check section
+## ONLY use if package uses bundled Node dependencies.
+## Unfortunately, like Bun, Yarn lacks a built in way to fix vulnerabilities.
+## If you need to fix vulnerabilities, please see %%npm_audit_fix
+## NOTE: While alarming, if the audit fails on a dependency that is NOT bundled in the final program, you can ignore it.
+%yarn_audit() %{shrink:
+  /usr/bin/env
+  NPM_CONFIG_AUDIT_LEVEL=low
+  %{yarn_common_envvars}
+  /usr/bin/yarn
+  audit
+}
+
+## Run tests with Yarn
+%yarn_test(-) %{shrink:
+  %{__yarn} test
+  %*
+}

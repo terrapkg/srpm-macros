@@ -1,0 +1,185 @@
+## Define home for Bun files
+%_bun_home %{rpmbuilddir}/.bun
+
+## Define cache directory for Bun
+%_bun_cache_dir %{_bun_home}/install/cache
+
+## Build flags for Bun.
+%build_bun_options %{shrink:
+  --cache-dir=%{_bun_cache_dir}
+  --prefer-offline
+  %{?_pkg_extra_bun_options}
+}
+
+## Common env vars for Bun
+## While Bun itself doesn't use NPM env vars directly (and is its own JavaScript runtime independent to Node.js), some Node module build deps such as Electron Builder do
+%bun_common_envvars %{shrink:
+  %{npm_common_envvars}
+  BUN_HOME=%{_bun_home}
+  BUN_INSTALL_CACHE_DIR=%{_bun_cache_dir}
+  BUN_RUNTIME_TRANSPILER_CACHE_PATH=%{_bun_cache_dir}
+}
+
+## Call Bun with our build env vars
+%__bun /usr/bin/env %{bun_common_envvars} /usr/bin/bun
+
+## Execute a JavaScript module in the Bun build environment (installing it if it isn't present)
+%__bunx /usr/bin/env %{bun_common_envvars} /usr/bin/bunx
+
+## Approve dependency scripts with Bun if needed.
+# -a: "All." Approve all scripts. Use with caution.
+# Example: %%bun_pm_trust pkg1 pkg2
+%bun_pm_trust(a) %{shrink:
+  %{!?1:%{!?-a:%{error:bun pm trust requires package names or -a for --all.}}}
+  %{!?-a:%{__bun} pm trust %*}
+  %{-a:%{__bun} pm trust --all}
+}
+
+## Prep Node module build depdendencies with NPM.
+# -F: "Force." Always request the latest versions from the NPM Registry and reinstall all dependenices. Should NOT be used unless necessary.
+# -i: "Install (only)." Allows the macro to only run the builder detection step once or to just entirely skip the builder detection.
+# -R: "Remove lockfile." Remove the lockfile if it is causing issues (i.e., the project has forgotten to update a dependency in it). Should NOT be used unless necessary.
+# -U: "Unlocked." Does not strictly follow the lockfile. Should NOT be used unless necessary.
+%bun_prep(FiRU) \
+%{!?-i:%detect_webapp_builder} \
+%{shrink:
+  %{-F:%{-R:%{error:Cannot use both -F and -R!}}}
+  %{-R:%{-F:%{error:Cannot use both -F and -R!}}}
+  %{-F:%{-U:%{error:Cannot use both -F and -U!}}}
+  %{-U:%{-F:%{error:Cannot use both -F and -U!}}}
+  %{-R:%{-U:%{error:Cannot use both -R and -U!}}}
+  %{-U:%{-R:%{error:Cannot use both -R and -U!}}}
+  %{-F:{ echo -e "\\e[33mWARNING:\\e[0m Ignoring lockfile and force installing dependencies of the latest version. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
+  %{-R:{ echo -e "\\e[33mWARNING:\\e[0m Removing bun.lock. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
+  %{-U:{ echo -e "\\e[33mWARNING:\\e[0m Installing unlocked depedencies. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
+} \
+%{-R:%{__rm} -f bun.lock} \
+%{shrink:
+  %{__bun}
+  %{!?-F:%{!?-R:%{!?-U:ci}}}
+  %{-R:install}
+  %{-U:install}
+  %{-F:install --force}
+} \
+%{!?-i:if [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
+%{shrink:
+  %{?set_electron_forge_targets}
+  %{?__forge_prepare_appimage:
+  %{__bun} install @reforged/maker-appimage
+  --no-save
+  --no-verify}
+}
+fi}
+
+
+## Capital letters denote potentially risky build options as they may change intended build behavior.
+# -e: "Exec." Execute commands though Bun directly. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands. You can use standard shell command separators, "&&" and ";", to separate commands.
+# -f: "Features." TAURI ONLY. Features to enable in Tauri/Cargo.
+# -r: "Run." Project-specific scripts to run. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands.
+# -v: "Vite." Run Electron Vite builds.
+%bun_build(ef:r:v) \
+%{lua:
+  function split(arguments, split_pattern)
+    local arg_list = {}
+    local pattern = '([^'..split_pattern..']+)'
+    string.gsub(arguments, pattern, function(value) arg_list[#arg_list + 1] =     value;  end);
+    return arg_list
+  end
+
+  if opt.e then
+    local exec = rpm.expand("%{__bun} exec")
+    local arg_string = table.concat(arg, " ")
+
+    for i, entry in ipairs(arg) do
+      if entry:find("&&") then
+        cmds = split(arg_string, "&&")
+      elseif entry:find(";") then
+        cmds = split(arg_string, ";")
+      end
+    end
+
+    if cmds then
+      for i, cmd in ipairs(cmds) do
+        if not cmd:find("^ ") then
+          print(exec .. " " .. cmd .. "\\n")
+        else
+          print(exec .. cmd .. "\\n")
+        end
+      end
+    else
+      print(exec)
+      for i, cmd in ipairs(arg) do
+        print(" " .. cmd)
+      end
+      print("\\n")
+    end
+  end
+  if opt.r then
+    local scripts = split(macros["-r*"], ",")
+    for i, script in ipairs(scripts) do
+      print(macros["__bun"] .. " run " .. script .. "\\n")
+    end
+  end} \
+%{-v:%{__bunx} electron-vite build} \
+WEBAPP_BUILD_TOOL="$(%{__cat} %{__webapp_tool_file})" \
+if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then \
+%{shrink:
+  HOME=%{rpmbuilddir}
+  %{__bunx} electron-builder
+  --linux
+  %{?__electron_target}
+  %{!?__electron_target:--dir}
+  --%{_electron_cpu}
+  %{?__electron_builder_publish:--publish=%{__electron_builder_publish}}
+}  \
+elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then \
+%{shrink:
+  HOME=%{rpmbuilddir}
+  %{__bunx} electron-forge
+  %{?__electron_target:make}
+  %{!?__electron_target:package}
+  --
+  --platform="linux"
+  --arch="%{_electron_cpu}"
+  %{?__electron_target:--targets="%{__forge_maker}"}
+} \
+elif [[ "$WEBAPP_BUILD_TOOL" == "Tauri" ]]; then \
+%{shrink:
+  %{__bunx} tauri build
+  %{__tauri_common_opts}
+  %{__cargo_parse_opts %{-f:-f%{-f*}}}
+  --
+  %{__cargo_common_opts}
+  %{__cargo_parse_opts %{-f:-f%{-f*}}}
+  --profile rpm} \
+fi
+
+## For use in check section
+## ONLY use if package uses bundled Node dependencies.
+## NOTE: Technically Bun audit is a wrapper for NPM audit, however it unfortunately lacks the ability to FIX vulnerabilities
+## For now, you need to fix vulnerabilities, please see %%npm_audit_fix
+# NOTE: While alarming, if the audit fails on a dependency that is NOT bundled in the final program, you can ignore it.
+%bun_audit() %{shrink:
+  /usr/bin/env
+  NPM_CONFIG_AUDIT_LEVEL=low
+  %{bun_common_envvars}
+  /usr/bin/bun
+  audit
+}
+
+## Fix dependencies using PNPM.
+## WARNING: Does NOT support all the options NPM audit fix does. It may be preferable to use that instead.
+%bun_audit_fix() %{shrink:
+  /usr/bin/env
+  NPM_CONFIG_AUDIT_LEVEL=low
+  %{bun_common_envvars}
+  /usr/bin/bun
+  audit
+  fix
+}
+
+## Run tests with Bun
+%bun_test(-) %{shrink:
+  %{__bun} test
+  %*
+}

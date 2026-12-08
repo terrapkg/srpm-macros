@@ -1,0 +1,226 @@
+## Define cache directory for NPM
+%_npm_cache_dir %{rpmbuilddir}/.npm
+
+## Set where development libraries that actually adhere to this env var store their development files
+%_npm_devdir %{rpmbuilddir}/.npm-dev
+
+## Control log verbosity if desired. Defaults to "error" because NPM has a tendency to spam.
+%__npm_log_level error
+
+## Toggle if you want colored logs for NPM. This is "always" by default to make logs more readable.
+%__npm_color always
+
+## Common env vars to be used for all NPM and descendents' macros
+## NPM will default to the PROJECT SET config when environment variables are set in uppercase. This is intentional behavior and we don't override it as some build scripts rely on setting these variables to specific values. If you want to explicitly override all commands with these build flags, please use %%npm_config_opts in your calls to NPM.
+## Checks if a webapp build framework macro has been detected, and if it has, appends either Electron or Cargo env vars.
+## For more information on the differences between uppercase and lowercase environment variables in Node.js and NPM, see https://github.com/npm/npm/issues/14528
+## Reference: https://docs.npmjs.com/cli/v12/using-npm/config
+%npm_common_envvars %{shrink:
+    NPM_CONFIG_USERCONFIG=%{rpmbuilddir}/.npmrc
+    NPM_CONFIG_GLOBALCONFIG=%{rpmbuilddir}/npmrc
+    NPM_CONFIG_INIT_MODULE=%{rpmbuilddir}/.npm-init.js
+    NPM_CONFIG_CACHE=%{_npm_cache_dir}
+    NPM_CONFIG_DEVDIR=%{_npm_devdir}
+    NPM_CONFIG_LOGLEVEL=%{__npm_log_level}
+    NPM_CONFIG_COLOR=%{__npm_color}
+    NPM_CONFIG_FUND=false
+    NPM_CONFIG_UPDATE_NOTIFIER=false
+    NPM_CONFIG_PREFER_OFFLINE=true
+    NPM_NODE_EXECPATH=%{?with_vendored_nodejs:$(find %{_nvm_dir}/versions/node/*/bin -name 'node')}%{!?with_vendored_nodejs:/usr/bin/node}
+    NO_UPDATE_NOTIFIER=1
+    FORCE_COLOR=1
+    %{!?with_tauri:ELECTRON_BUILDER_CACHE=%{_electron_builder_cache_dir}}
+    %{?with_tauri:CARGO_HOME=%{_cargo_home}
+    %{!?with_rust_nightly:RUSTC_BOOTSTRAP=1}
+    %{?with_vendored_rust:RUSTUP_HOME=%{_rustup_home}
+    PATH="%{_cargo_home}/bin:$PATH"}
+    RUSTFLAGS='%{build_rustflags}'}
+}
+
+## Build flags for NPM so they can be called independently to force our build config.
+%npm_config_opts %{shrink:
+  --userconfig=%{rpmbuilddir}/.npmrc
+  --globalconfig=%{rpmbuilddir}/npmrc
+  --init-module=%{rpmbuilddir}/.npm-init.js
+  --cache=%{_npm_cache_dir}
+  --loglevel=%{__npm_log_level}
+  --color=%{__npm_color}
+  --fund=false
+  --update-notifier=false
+  --prefer-offline=true
+}
+
+## Call NPM with our build env vars
+%__npm %{shrink:
+  /usr/bin/env
+  %{npm_common_envvars}
+  %{?with_vendored_nodejs:%{__nvm} exec default npm --}
+  %{!?with_vendored_nodejs:/usr/bin/npm}
+}
+
+## Remotely execute a Node module from the NPM Registry or JavaScript Registry with NPM
+## NOTE: NPX can escape the variables of the main shell in some situations. It may be necessary to call NPM from NPX with %%npm_config_opts set for consistent behavior.
+%__npx %{shrink:
+  /usr/bin/env
+  %{npm_common_envvars}
+  %{?with_vendored_nodejs:%{__nvm} exec default npx --}
+  %{!?with_vendored_nodejs:/usr/bin/npx}
+}
+
+## Prep Node module build depdendencies with NPM.
+# -i: "Install (only)." Allows the macro to only run the builder detection step once or to just entirely skip the builder detection.
+# -N: --no-package-lock. Should NOT be used unless necessary.
+# -U: "Unlocked." Does not strictly follow the lockfile. Should NOT be used unless necessary.
+%npm_prep(iNU) \
+%{!?-i:%detect_webapp_builder} \
+%{shrink:
+  %{-N:%{-U:%{error:Cannot use both -N and -U!}}}
+  %{-U:%{-N:%{error:Cannot use both -N and -U!}}}
+  %{-N:{ echo -e "\\e[33mWARNING:\\e[0m Ignoring lockfile. This is not recommended unless absolutely necessary." ; } 2>dev/null}
+  %{-U:{ echo -e "\\e[33mWARNING:\\e[0m Installing unlocked dependencies. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
+} \
+%{shrink:
+  %{!?-N:%{!?-U:%{__npm} ci}}
+  %{-N:%{__npm} install --no-package-lock}
+  %{-U:%{__npm} install}
+} \
+%{!?-i:if [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
+%{shrink:
+  %{?set_electron_forge_targets}
+  %{?__forge_prepare_appimage:
+  %{__npm} install @reforged/maker-appimage
+  --no-save
+  --no-audit}
+}
+fi}
+
+## NPM is very limited compared to other JavaScript package managers. This macro has MANY flags to work around this and will fail if no necessary ones are detected. Capital letter flags are for use with calling Electron Builder, Electron Forge, Electron Vite, or Tauri.
+## Generally, -e and -r should be used. However, -B and -V can also be used if a project has a relatively simple build process.
+## Because of the way NPM projects are sometimes set up, -B and -V issue a warning.
+# -B: "Builder." Directly execute Electron Builder, Electron Forge, or Tauri. Will NOT work in projects that need build commands executed via Node.js instead of NPM.
+# -C: "Config." Direct Electron Builder to the config file. May be necessary with NPM.
+# -e: "Exec." Execute commands though NPM directly. Note that some commands longer than one word MUST have -- follow the first word to be passed to the command, especially if they are passing arguments to a Node module. You can use standard shell command separators, "&&" and ";", to separate commands.
+# -f: "Features." TAURI ONLY. Features to enable in Tauri/Cargo.
+# -M: "Mode." Mode to use in Electron Vite builds.
+# -r: "Run." Project-specific scripts to run.
+# -V: "Vite." Directly execute Electron Vite. Has the same limitation as -B.
+%npm_build(BC:ef:M:r:V) \
+%{!?-e:%{!?-r:%{!?-B:%{error:Necessary build args not detected! This macro REQUIRES use of -e, -r, or -B.}}}} \
+%{lua:
+  if opt.B or opt.V then
+    print('{ echo -e "\\\\\\\\e[33mNOTE:\\\\\\\\e[0m Use of -B and -V may not work with all NPM built projects." ; } 2>/dev/null')
+  end
+
+  function split(arguments, split_pattern)
+    local arg_list = {}
+    local pattern = '([^'..split_pattern..']+)'
+    string.gsub(arguments, pattern, function(value) arg_list[#arg_list + 1] =     value;  end);
+    return arg_list
+  end
+
+  if opt.e then
+    local exec = rpm.expand("%{__npm} exec")
+    local arg_string = table.concat(arg, " ")
+
+    for i, entry in ipairs(arg) do
+      if entry:find("&&") then
+        cmds = split(arg_string, "&&")
+      elseif entry:find(";") then
+        cmds = split(arg_string, ";")
+      end
+    end
+
+    if cmds then
+      for i, cmd in ipairs(cmds) do
+        if not cmd:find("^ ") then
+          print(exec .. " " .. cmd .. "\\n")
+        else
+          print(exec .. cmd .. "\\n")
+        end
+      end
+    else
+      print(exec)
+      for i, cmd in ipairs(arg) do
+        print(" " .. cmd)
+      end
+      print("\\n")
+    end
+  end
+  if opt.r then
+    local scripts = split(macros["-r*"], ",")
+    for i, script in ipairs(scripts) do
+      print(macros["__npm"] .. " run " .. script .. "\\n")
+    end
+  end} \
+%{-V:%{shrink:
+  %{__npm} exec electron-vite
+  --
+  build
+  %{-M:--mode %{-M*}}}} \
+WEBAPP_BUILD_TOOL="$(%{__cat} %{__webapp_tool_file})" \
+%{-B:%{quote:
+if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then
+%{shrink:
+  %{__npm} exec electron-builder
+  --
+  --linux
+  %{?__electron_target}
+  %{!?__electron_target:--dir}
+  --%{_electron_cpu}
+  %{?__electron_builder_publish:--publish=%{__electron_builder_publish}}
+  %{-C:-c %{-C*}}
+} \
+elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
+%{shrink:
+  %{__npm} exec electron-forge
+  %{?__electron_target:make}
+  %{!?__electron_target:package}
+  --
+  --platform="linux"
+  --arch="%{_electron_cpu}"
+  %{?__electron_target:--targets="%{__forge_maker}"}
+}
+elif [[ "$WEBAPP_BUILD_TOOL" == "Tauri" ]]; then
+%{shrink:
+  %{__npm} exec tauri build
+  --
+  %{__tauri_common_opts}
+  %{__cargo_parse_opts %{-f:-f%{-f*}}}
+  --
+  %{__cargo_common_opts}
+  %{__cargo_parse_opts %{-f:-f%{-f*}}}
+  --profile rpm}
+fi}}
+
+## Best used in check section
+## This will fail if ANY security vulnerabilities are found. It SHOULD NOT fail for other issues.
+%npm_audit()  \
+   ( \
+   set -euo pipefail \
+   %{__npm} audit --audit-level=low \
+   )
+
+## Best used in prep section if check fails
+## Reference: https://docs.npmjs.com/cli/v11/commands/npm-audit
+## LIMITATION: Cannot be used for packages that would require a package lock as you can't lock packages installed with the -g flag
+# -d can be used to check what it will do before running, especially if using -f
+# -f should ONLY be used if absolutely necessary and SHOULD be tested locally on the module first, as it will potentially break dependencies
+%npm_audit_fix(dfo:O:p) \
+   ( \
+   set -euo pipefail \
+   %{shrink:
+   %{__npm} audit fix
+   %{-d:--dry-run}
+   %{-f:--force}
+   %{-o:--omit=%{-o*}}
+   %{-O:--only=%{-O*}}
+   %{-p:--package-lock-only}
+   %*
+} \
+)
+
+## Run tests with NPM
+%npm_test(-) %{shrink:
+  %{__npm} test
+  %*
+}
