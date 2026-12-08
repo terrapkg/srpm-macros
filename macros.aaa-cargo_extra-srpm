@@ -3,7 +3,7 @@
 
 # Handle BuildSystem setup
 %buildsystem_terra_cargo_prep() %autosetup -C -p1
-%buildsystem_terra_cargo_generate_buildrequires() %cargo_generate_buildrequires %{*}
+%buildsystem_terra_cargo_generate_buildrequires() %terra_cargo_generate_buildrequires %{*}
 %buildsystem_terra_cargo_conf() %{nil}
 %buildsystem_terra_cargo_build() %{nil}
 %buildsystem_terra_cargo_install() %{nil}
