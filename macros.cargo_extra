@@ -1,11 +1,6 @@
-# https://github.com/rust-lang/crates.io/discussions/13863#discussioncomment-17255004
-%terra_crates_source https://static.crates.io/crates/%{crate}/%{crate}-%{version}.crate
-
 # By default avoid dev-deps
 # Consideration: Should this be upstreamed to cargo2rpm?
 %__cargo_license_avoid_dev_deps 1
-
-%terra_rustflags %{build_rustflags} %[%{__terra_use_lld} ? "-Clink-arg=-fuse-ld=lld" : ""]
 
 # Path to the default cargo4rpm executable
 %__cargo_for_rpm /usr/bin/cargo4rpm
