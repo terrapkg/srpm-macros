@@ -26,15 +26,15 @@ NPM_CONFIG_COLOR="${NPM_CONFIG_COLOR:-%{__npm_color}}" ; export NPM_CONFIG_COLOR
 NPM_CONFIG_FUND="${NPM_CONFIG_FUND:-false}" ; export NPM_CONFIG_FUND ;
 NPM_CONFIG_UPDATE_NOTIFIER="${NPM_CONFIG_UPDATE_NOTIFIER:-false}" ; export NPM_CONFIG_UPDATE_NOTIFIER ;
 NPM_CONFIG_PREFER_OFFLINE="${NPM_CONFIG_PREFER_OFFLINE:-true}" ; export NPM_CONFIG_PREFER_OFFLINE ;
-NPM_NODE_EXECPATH="${NPM_NODE_EXECPATH:-%{?with_vendored_nodejs:$(find %{_nvm_dir}/versions/node/*/bin -name 'node')}%{!?with_vendored_nodejs:/usr/bin/node}}"; export NPM_NODE_EXECPATH ;
-BUN_HOME="${BUN_HOME:-%{_bun_home}}" ; export BUN_HOME ;
+NPM_NODE_EXECPATH="${NPM_NODE_EXECPATH:-%{?with_vendored_nodejs:$(find %{_nvm_dir}/versions/node/*/bin -name 'node')}%{!?with_vendored_nodejs:/usr/bin/node}}"; export NPM_NODE_EXECPATH %[(%{defined _bun_home} || %{defined _deno_dir} || %{defined _pnpm_home} || %{defined _yarn_cache_dir} || %{without tauri} || %{with vendored_pnpm}) ? ";" : ""]
+%{?_bun_home:BUN_HOME="${BUN_HOME:-%{_bun_home}}" ; export BUN_HOME ;
 BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-%{_bun_cache_dir}}" ; export BUN_INSTALL_CACHE_DIR ;
-BUN_RUNTIME_TRANSPILER_CACHE_PATH="${BUN_RUNTIME_TRANSPILER_CACHE_PATH:-%{_bun_cache_dir}}" ; export BUN_RUNTIME_TRANSPILER_CACHE_PATH ;
-DENO_DIR="${DENO_DIR:-%{_deno_dir}}" ; export DENO_DIR ;
+BUN_RUNTIME_TRANSPILER_CACHE_PATH="${BUN_RUNTIME_TRANSPILER_CACHE_PATH:-%{_bun_cache_dir}}" ; export BUN_RUNTIME_TRANSPILER_CACHE_PATH ;}
+%{?_deno_dir:DENO_DIR="${DENO_DIR:-%{_deno_dir}}" ; export DENO_DIR ;
 DENO_INSTALL_ROOT="${DENO_INSTALL_ROOT:-%{_deno_install_root}}" ; export DENO_INSTALL_ROOT ;
 DENO_NO_UPDATE_CHECK="${DENO_NO_UPDATE_CHECK:-1}" ; export DENO_NO_UPDATE_CHECK ;
-DENO_JOBS="${DENO_JOBS:-${RPM_BUILD_NCPUS}}" ; export DENO_JOBS ;
-PNPM_HOME="${PNPM_HOME:-%{_pnpm_home}}" ; export PNPM_HOME ;
+DENO_JOBS="${DENO_JOBS:-${RPM_BUILD_NCPUS}}" ; export DENO_JOBS ;}
+%{?_pnpm_home:PNPM_HOME="${PNPM_HOME:-%{_pnpm_home}}" ; export PNPM_HOME ;
 PNPM_CONFIG_STORE_DIR="${PNPM_CONFIG_STORE_DIR=-%{_pnpm_store}}" ; export PNPM_CONFIG_STORE_DIR ;
 PNPM_CONFIG_STATE_DIR="${PNPM_CONFIG_STORE_DIR=-%{_pnpm_state}}" ; export PNPM_CONFIG_STATE_DIR ;
 PNPM_CONFIG_LOGLEVEL="${PNPM_CONFIG_LOGLEVEL:-%{?__pnpm_log_level}%{!?__pnpm_log_level:%{__npm_log_level}}}" ; export PNPM_CONFIG_LOGLEVEL ;
@@ -46,8 +46,8 @@ NO_UPDATE_NOTIFIER="${NO_UPDATE_NOTIFIER:-1}" ; export NO_UPDATE_NOTIFIER ;
 NPM_OPTIONS="${NPM_OPTIONS:-%{npm_config_opts}}" ; export NPM_OPTIONS ;
 BUN_OPTIONS="${BUN_OPTIONS:-%{build_bun_options}}" ; export BUN_OPTIONS ;
 DENO_OPTIONS="${DENO_OPTIONS:-%{deno_config_opts}}" ; export DENO_OPTIONS ;
-PNPM_OPTIONS="${PNPM_OPTIONS:-%{pnpm_config_opts}}" ; export PNPM_OPTIONS ;
-YARN_OPTIONS="${YARN_OPTIONS:-%{yarn_config_opts}}" ; export YARN_OPTIONS %[%{without tauri} || %{with vendored_pnpm} ? ";" : ""]
+PNPM_OPTIONS="${PNPM_OPTIONS:-%{pnpm_config_opts}}" ; export PNPM_OPTIONS ;}
+%{?_yarn_cache_dir:YARN_OPTIONS="${YARN_OPTIONS:-%{yarn_config_opts}}" ; export YARN_OPTIONS %[%{without tauri} || %{with vendored_pnpm} ? ";" : ""]}
 %{!?with_tauri:
 ELECTRON_BUILDER_CACHE="${ELECTRON_BUILDER_CACHE:-%{_electron_builder_cache_dir}}" ; %{?with_vendored_pnpm:;}}
 %{?with_vendored_pnpm:
