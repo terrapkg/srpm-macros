@@ -4,39 +4,6 @@
 # rpmbuild defines `_with_<name>`/`_without_<name>` for these flags even when no bcond is declared
 %__terra_use_lld %[(%{defined fedora} || %{defined _with_lld}) && !%{defined _without_lld}]
 
-# git_clone [<repo_url>] [<ref>]
-%git_clone(qS) %{lua:
-  local url = macros["1"] or macros.url
-  if not url then error("%url is not defined") end
-  local ref = macros["2"] or macros.commit or macros.version
-  if not ref then error("%commit / %version is not defined") end
-  if (#ref ~= 40) and not (ref:find("%X")) and not (ref == macros.version) then
-    error("Please provide the full commit sha")
-  end
-  local dir = (url:gsub("/(%.git)?$", "")):gsub("^.+/", ""):gsub("%.git", "")
-  local command = 'git clone -c advice.detachedHead=false --recurse-submodules ' .. rpm.expand("%{!?-S: --shallow-submodules}%{-q: -q} ") .. '-j${RPM_BUILD_NCPUS} ' .. url
-  if (ref:len() == 40) and not(ref:find("%X")) then
-    command = command .. ' --depth 1 --revision ' .. ref
-  else
-    command = command .. ' --depth 1 -b ' .. ref .. ' || ' .. command .. ' --depth 1 -b v' .. ref
-  end
-  command = command .. ' && cd ' .. dir
-  macros.buildsubdir = dir
-  print(command)
-}
-
-%evr %{?epoch:%{epoch}:}%{version}-%{release}
-
-%rpmbuilddir %{?builddir}%{?!builddir:%{_builddir}}
-
-%elvish_completions_dir %_datadir/elvish/lib/completions
-
-%nushell_completions_dir %_datadir/nushell/vendor/autoload
-
-%fish_functions_dir %_datadir/fish/vendor_functions.d
-
-%zsh_functions_dir %_datadir/zsh/site-functions
-
 # pkg_completion -Bbefz -n pkgname cmd1 cmd2 ...
 # -B: bash (but the completion file doesn't have `.bash` extension)
 # -b: bash
@@ -121,6 +88,7 @@
 
 %_anda_srpm_macros_dir /usr/libexec/anda-srpm-macros
 
+%evr %{?epoch:%{epoch}:}%{version}-%{release}
 
 # pkg_devel -n %name-devel -N %name
 # -n <pkgname>: name of the devel package
@@ -204,48 +172,3 @@
 }
 
 %__anda_libsfiles %_anda_srpm_macros_dir/find-libsinfo.sh %buildroot > anda-libsfiles.list
-
-%_hicolordir %_iconsdir/hicolor
-
-%_scalableiconsdir %_hicolordir/scalable/apps
-
-%_appsdir %_datadir/applications
-
-%_pkgconfigdir %{_libdir}/pkgconfig
-
-%_gnomeextensionsdir %{_datadir}/gnome-shell/extensions%{?uuid:/%{uuid}}
-
-%_dracut_confdir %{_prefix}/lib/dracut/dracut.conf.d
-
-%_xdg_autostartdir %_sysconfdir/xdg/autostart
-
-%_bootdir /boot
-
-%_grubdir %_bootdir/grub2
-
-%_grubthemedir %_grubdir/themes
-
-# submodule_setup [-s <source number>] <path>
-%submodule_setup(s:) %{lua:
-  local path = arg[1]
-  if not path then error("usage: %submodule_setup [-s <source number>] <path>") end
-  local source = macros["-s*"]
-  if source then
-    local n = source
-    if not rpm.isdefined("SOURCE" .. n) then error("Source" .. n .. " is not defined") end
-    source = macros["SOURCE" .. n]
-  else
-    local global = "submodule_" .. path:gsub("[^%w]", "_")
-    local commit = macros[global]
-    if not commit then error("%" .. global .. " is not defined, add it or pass -s <source number>") end
-    for _, s in ipairs(sources) do
-      if s:find(commit, 1, true) then
-        if source then error("more than one Source has " .. commit .. " in its name, pass -s <source number>") end
-        source = s
-      end
-    end
-    if not source then error("no Source has %" .. global .. " (" .. commit .. ") in its name, pass -s <source number>") end
-  end
-  local dir = rpm.expand("%{shescape:" .. path .. "}")
-  print("mkdir -p " .. dir .. " && " .. rpm.expand("%{uncompress:" .. source .. "}") .. " | " .. rpm.expand("%{__tar}") .. " -xof - -C " .. dir .. " --strip-components=1")
-}
