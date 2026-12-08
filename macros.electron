@@ -298,7 +298,7 @@ done \\
   end}
 %{-l:BUNDLED_LICENSE_DIR="$PWD/bundled_licenses"
 %{__mkdir} $BUNDLED_LICENSE_DIR
-find ./*/ -iname "*LICENSE*" -type f ! -name "*.zip" ! -name "*.js" ! -name "*.cjs" ! -name "*.ts" ! -path "./node_modules/*" ! -path "./**/node_modules/*" ! -path "./public/*" ! -name "$BUNDLED_LICENSE_DIR" ! -path "./$BUNDLED_LICENSE_DIR/*" -exec %{__cp} -p -t $BUNDLED_LICENSE_DIR {} +}
+find . -mindepth 2 -iname "*LICENSE*" -type f ! -name "*.zip" ! -name "*.js" ! -name "*.cjs" ! -name '*.mjs' ! -name "*.ts" ! -path "./node_modules/*" ! -path "./**/node_modules/*" ! -path "./public/*" ! -name "$BUNDLED_LICENSE_DIR" ! -path "./$BUNDLED_LICENSE_DIR/*" -exec sh -c '%{__cp} -p "$@" $BUNDLED_LICENSE_DIR/LICENSE.$(basename $(dirname "$@"))' '$@' {} \\;}
 %{-I:
 if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then
 %{?__electron_icon_install}
@@ -335,5 +335,5 @@ fi}}
 ## Save Electron files for %%files
 %electron_save_files %{shrink:
 %{!?_electron_files_root:%{error:This macro will only work if used after %%electron_install.}}
-find %{_electron_files_root} -exec echo >> %{electron_files} {} \\;
+find %{_electron_files_root} -exec sh -c 'echo "$@" | sed "/.*LICENSE.*/ s/./%license &/"' '$@' >> %{electron_files} {} \\;
 }
