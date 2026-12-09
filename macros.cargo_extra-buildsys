@@ -20,7 +20,7 @@ echo "Printing license summary for License field..." \
 
 ## Definition for "cargo" for install stage to install files into buildroot
 ## Terra does not support %%cargo_install_crate, so we instead use %%terra_cargo_install.
-## %%install -s must be used to install aditional files
+## %%install -s must be used to install additional files
 %buildsystem_terra_cargo_install() %terra_cargo_install %{*}
 
 ## Definition for "cargo" for check stage to run tests
