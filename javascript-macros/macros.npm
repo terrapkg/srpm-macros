@@ -67,7 +67,7 @@
   %{!?with_vendored_nodejs:/usr/bin/npx}
 }
 
-## Prep Node module build depdendencies with NPM.
+## Prep Node module build dependencies with NPM.
 # -i: "Install (only)." Allows the macro to only run the builder detection step once or to just entirely skip the builder detection.
 # -N: --no-package-lock. Should NOT be used unless necessary.
 # -U: "Unlocked." Does not strictly follow the lockfile. Should NOT be used unless necessary.

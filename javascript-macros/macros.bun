@@ -35,8 +35,8 @@
   %{-a:%{__bun} pm trust --all}
 }
 
-## Prep Node module build depdendencies with Bun.
-# -F: "Force." Always request the latest versions from the NPM Registry and reinstall all dependenices. Should NOT be used unless necessary.
+## Prep Node module build dependencies with Bun.
+# -F: "Force." Always request the latest versions from the NPM Registry and reinstall all dependencies. Should NOT be used unless necessary.
 # -i: "Install (only)." Allows the macro to only run the builder detection step once or to just entirely skip the builder detection.
 # -R: "Remove lockfile." Remove the lockfile if it is causing issues (i.e., the project has forgotten to update a dependency in it). Should NOT be used unless necessary.
 # -U: "Unlocked." Does not strictly follow the lockfile. Should NOT be used unless necessary.
@@ -51,7 +51,7 @@
   %{-U:%{-R:%{error:Cannot use both -R and -U!}}}
   %{-F:{ echo -e "\\e[33mWARNING:\\e[0m Ignoring lockfile and force installing dependencies of the latest version. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
   %{-R:{ echo -e "\\e[33mWARNING:\\e[0m Removing bun.lock. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
-  %{-U:{ echo -e "\\e[33mWARNING:\\e[0m Installing unlocked depedencies. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
+  %{-U:{ echo -e "\\e[33mWARNING:\\e[0m Installing unlocked dependencies. This is not recommended unless absolutely necessary." ; } 2>/dev/null}
 } \
 %{-R:%{__rm} -f bun.lock} \
 %{shrink:

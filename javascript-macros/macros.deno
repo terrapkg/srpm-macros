@@ -41,7 +41,7 @@
   %*
 }
 
-# -F: "Force." Always request the latest versions of dependencies and reinstall all dependenices. Should NOT be used unless necessary.
+# -F: "Force." Overwrite existing installation (if any exists).
 # -i: "Install (only)." Allows the macro to only run the builder detection step once or to just entirely skip the builder detection.
 # -U: "Unlocked." Does not strictly follow the lockfile. Should NOT be used unless necessary.
 %deno_prep(FiU) \
@@ -65,8 +65,6 @@ fi}
 
 ## Capital letters denote potentially risky build options as they may change intended build behavior.
 # -f: "Features." TAURI ONLY. Features to enable in Tauri/Cargo.
-# -F: "Force." Overwite existing installation (if any exists).
-# -N: "No lock." Do not create check or update lockfile.
 # -r: "Run." Files to execute with Deno. Needs full paths, comma separated for multiple files. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands.
 # -t: "Task." Project specific scripts to run. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands.
 # -v: "Vite." Run Electron Vite builds.
