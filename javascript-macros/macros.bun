@@ -35,7 +35,7 @@
   %{-a:%{__bun} pm trust --all}
 }
 
-## Prep Node module build depdendencies with NPM.
+## Prep Node module build depdendencies with Bun.
 # -F: "Force." Always request the latest versions from the NPM Registry and reinstall all dependenices. Should NOT be used unless necessary.
 # -i: "Install (only)." Allows the macro to only run the builder detection step once or to just entirely skip the builder detection.
 # -R: "Remove lockfile." Remove the lockfile if it is causing issues (i.e., the project has forgotten to update a dependency in it). Should NOT be used unless necessary.
