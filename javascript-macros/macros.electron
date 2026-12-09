@@ -56,7 +56,7 @@ fi
   local dir = macros["-d*"] or macros["name"]
   local installdir = rpm.expand("%{_libdir}/") .. dir
   local link = macros["-s*"] or macros["name"]
-  macros["_electron_files_root"] = macros["buildroot"] .. installdir
+  macros["_electron_files_root"] = "$RPM_BUILD_ROOT" .. installdir
   print(rpm.expand("%{__mkdir_p} %{_electron_files_root}\\n"))
   print(rpm.expand("%{__cp} -pr $OUTDIR/* -t %{_electron_files_root}\\n"))
   print(rpm.expand("%{__mkdir_p} %{buildroot}%{_bindir}\\n"))
