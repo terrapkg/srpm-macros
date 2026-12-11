@@ -1,0 +1,217 @@
+## PNPM major version for use in other macros
+%_pnpm_major_version %(%{__pnpm} --version | %{__sed} 's#^\\([0-9]\\+\\).*#\\1#')
+
+## PNPM major version for packaging use
+%pnpm_package_major %[%{_pnpm_major_version} < 11 ? "%{nil}" : "%{_pnpm_major_version}"]
+
+## Define home for PNPM files
+%_pnpm_home %{rpmbuilddir}/.pnpm
+
+## Define store directory for PNPM
+## SHOULD be unused but some builds may produce this
+%_pnpm_store %{_pnpm_home}/store
+
+%_pnpm_config_home %{_pnpm_home}/config
+
+%_pnpm_state %{_pnpm_home}/state
+
+## Common env vars for PNPM
+## While PNPM itself doesn't use NPM env vars directly, some Node module build deps such as Electron Builder do
+## Set the macro %%__pnpm_log_level to the value you want logs to run through to override PNPM's logging level separately from the NPM one.
+## Set the macro %%__pnpm_color to the value you want logs to run through to override PNPM's color output separately from the NPM one.
+%pnpm_common_envvars %{shrink:
+  %{npm_common_envvars}
+  PNPM_HOME=%{_pnpm_home}
+  PNPM_CONFIG_STORE_DIR=%{_pnpm_store}
+  PNPM_CONFIG_STATE_DIR=%{_pnpm_state}
+  PNPM_CONFIG_LOGLEVEL=%{?__pnpm_log_level}%{!?__pnpm_log_level:%{__npm_log_level}}
+  PNPM_CONFIG_COLOR=%{?__pnpm_color}%{!?__pnpm_color:%{__npm_color}}
+  PNPM_CONFIG_WORKSPACE_CONCURRENCY=${RPM_BUILD_NCPUS}
+  PNPM_CONFIG_PREFER_OFFLINE=true
+}
+
+## Build flags for PNPM so they can be called independently to force our build config.
+## WARNING: Commands you can use these for are a little funny with PNPM 10.
+%pnpm_config_opts %{shrink:
+  --store-dir=%{_pnpm_store}
+  %[%{_pnpm_major_version} < 11 ? "%{nil}" : "--state-dir=%{_pnpm_state}"]
+  --loglevel=%{?__pnpm_log_level}%{!?__pnpm_log_level:%{__npm_log_level}}
+  --color=%{?__pnpm_color}%{!?__pnpm_color:%{__npm_color}}
+  %[%{_pnpm_major_version} < 11 ? "%{nil}" : "--workspace-concurrency=${RPM_BUILD_NCPUS}"]
+  --prefer-offline=true
+}
+
+## Call PNPM with our build env vars
+%__pnpm %{shrink:
+  /usr/bin/env
+  %{pnpm_common_envvars}
+  %{?with_vendored_pnpm:PATH="%{_pnpm_home}/bin:$PATH"
+  %{_pnpm_home}/bin/pnpm}
+  %{!?with_vendored_pnpm:/usr/bin/pnpm}
+}
+
+## Remotely execute a JavaScript module from the NPM Registry with PNPM
+%__pnpx %{shrink:
+  /usr/bin/env
+  %{pnpm_common_envvars}
+  %{?with_vendored_pnpm:PATH="%{_pnpm_home}/bin:$PATH"
+  %{_pnpm_home}/bin/pnpx}
+  %{!?with_vendored_pnpm:/usr/bin/pnpx}
+}
+
+## PNPM aliases available from PNPM 11 and newer
+## These macros use Lua instead of RPM expressions because of the use of ""
+%__pn %[%{_pnpm_major_version} < 11 ? "%{nil}" : "%{shrink:/usr/bin/env %{pnpm_common_envvars} %{?with_vendored_pnpm:PATH=\"%{_pnpm_home}/bin:$PATH\" %{_pnpm_home}/bin/pn} %{!?with_vendored_pnpm:/usr/bin/pn}}"]
+%__pnx %[%{_pnpm_major_version} < 11 ? "%{nil}" : "%{shrink:/usr/bin/env %{pnpm_common_envvars} %{?with_vendored_pnpm:PATH=\"%{_pnpm_home}/bin:$PATH\" %{_pnpm_home}/bin/pn} %{!?with_vendored_pnpm:/usr/bin/pn}}"]
+
+## Approve dependency scripts with PNPM if needed.
+# -g: Direct duplicate of "-g" (global).
+%pnpm_approve_builds(g) %{shrink:
+  %{!?1:%{error:pnpm approve-builds requires package names.}}
+  %{__pnpm} approve-builds
+  %{-g}
+  %*
+}
+
+## ONLY use if PNPM is not usable from the repos for some reason
+# -v "Version." Choose a specific version of PNPM to vendor
+# -V: Choose a version of Node.js to vendor if you need to vendor one. SHOULD NOT be used together with %%vendor_nodejs
+%vendor_pnpm(v:V:)                                                                                                                                                                                                                                                               \
+%{__mkdir_p} %{rpmbuilddir}/unpack_pnpm                                                                                                                                                                                                                                              \
+/usr/bin/curl -fL https://get.pnpm.io/install.sh | %{__sed} 's|$tmp_dir|%{rpmbuilddir}/unpack_pnpm|g' | /usr/bin/env %{shrink:PNPM_HOME="%{_pnpm_home}" %{-v:PNPM_VERSION="%{-v*}"} NO_UPDATE_NOTIFIER="1" PATH="%{_pnpm_home}/bin:%{rpmbuilddir}/unpack_pnpm:$PATH"} /usr/bin/sh - 1>/dev/null \
+%{-V:%{_pnpm_home}/bin/pnpm runtime set node %{-V*} --global}                                                                                                                                                                                                                    \
+%bcond vendored_pnpm 1
+
+# -i: "Install (only)." Allows the macro to only run the builder detection step once or to just entirely skip the builder detection.
+# -N: --no-frozen-lockfile. Should NOT be used unless necessary.
+# -U: "Unlocked." Does not strictly follow the lockfile. Should NOT be used unless necessary.
+%pnpm_prep(iNU) \
+%{!?-i:%detect_webapp_builder} \
+%{shrink:
+  %{-N:%{-U:%{error:Cannot use both -N and -U!}}}
+  %{__pnpm}
+  %{!?-N:%{!?-U:%[%{_pnpm_major_version} < 11 ? "install --frozen-lockfile" : "ci"]}}
+  %{-N:install --no-frozen-lockfile}
+  %{-U:install}
+} \
+%{!?-i:if [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then
+%{shrink:
+  %{?set_electron_forge_targets}
+  %{?__forge_prepare_appimage:
+  %{__pnpm} install @reforged/maker-appimage
+  --no-lockfile}
+}
+fi}
+
+## Capital letters denote potentially risky build options as they may change intended build behavior.
+# -e: "Exec." Execute commands though PNPM directly. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands. Usually, the actual "exec" part of the command is optional. However, this macro calls it explicitly. You can use standard shell command separators, "&&" and ";", to separate commands.
+# -f: "Features." TAURI ONLY. Features to enable in Tauri/Cargo.
+# -r: "Run." Project-specific scripts to run. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands.
+# -R: "Recursive." For use with PNPM exec. Runs on every project in the workspace so use with caution.
+# -v: "Vite." Run electron-vite builds.
+%pnpm_build(ef:r:Rv) \
+%{lua:
+  function split(arguments, split_pattern)
+    local arg_list = {}
+    local pattern = '([^'..split_pattern..']+)'
+    string.gsub(arguments, pattern, function(value) arg_list[#arg_list + 1] =     value;  end);
+    return arg_list
+  end
+
+  if opt.e then
+    local exec = rpm.expand("%{shrink:%{__pnpm} %{-R:-r} exec}")
+    local arg_string = table.concat(arg, " ")
+
+    for i, entry in ipairs(arg) do
+      if entry:find("&&") then
+        cmds = split(arg_string, "&&")
+      elseif entry:find(";") then
+        cmds = split(arg_string, ";")
+      end
+    end
+
+    if cmds then
+      for i, cmd in ipairs(cmds) do
+        if not cmd:find("^ ") then
+          print(exec .. " " .. cmd .. "\\n")
+        else
+          print(exec .. cmd .. "\\n")
+        end
+      end
+    else
+      print(exec)
+      for i, cmd in ipairs(arg) do
+        print(" " .. cmd)
+      end
+      print("\\n")
+    end
+  end
+  if opt.r then
+    local scripts = split(macros["-r*"], ",")
+    for i, script in ipairs(scripts) do
+      print(macros["__pnpm"] .. " run " .. script .. "\\n")
+    end
+  end} \
+%{-v:%{__pnpm} exec electron-vite build} \
+WEBAPP_BUILD_TOOL="$(%{__cat} %{__webapp_tool_file})" \
+if [[ "$WEBAPP_BUILD_TOOL" == "Electron Builder" ]]; then \
+%{shrink:
+  %{__pnpm} exec electron-builder
+  --linux
+  %{?__electron_target}
+  %{!?__electron_target:--dir}
+  --%{_electron_cpu}
+  %{?__electron_builder_publish:--publish=%{__electron_builder_publish}}
+} \
+elif [[ "$WEBAPP_BUILD_TOOL" == "Electron Forge" ]]; then \
+%{shrink:
+  %{__pnpm} exec electron-forge
+  %{?__electron_target:make}
+  %{!?__electron_target:package}
+  --
+  --platform="linux"
+  --arch="%{_electron_cpu}"
+  %{?__electron_target:--targets="%{__forge_maker}"}
+} \
+elif [[ "$WEBAPP_BUILD_TOOL" == "Tauri" ]]; then \
+%{shrink:
+  %{__pnpm} tauri build
+  %{__tauri_common_opts}
+  %{__cargo_parse_opts %{-f:-f%{-f*}}}
+  --
+  %{__cargo_common_opts}
+  %{__cargo_parse_opts %{-f:-f%{-f*}}}
+  --profile rpm}\
+fi
+
+## For use in check section
+## ONLY use if package uses bundled Node dependencies.
+## NOTE: While alarming, if the audit fails on a dependency that is NOT bundled in the final program, you can ignore it.
+%pnpm_audit() %{shrink:
+  /usr/bin/env
+  NPM_CONFIG_AUDIT_LEVEL=low
+  %{pnpm_common_envvars}
+  %{?with_vendored_pnpm:PATH="%{_pnpm_home}/bin:$PATH"
+  %{_pnpm_home}/bin/pnpm}
+  %{!?with_vendored_pnpm:/usr/bin/pnpm}
+  audit
+}
+
+## Fix dependencies using PNPM.
+## WARNING: Does NOT support all the options NPM audit fix does. It may be preferable to use that instead as this will also fix build dependencies.
+%pnpm_audit_fix() %{shrink:
+  /usr/bin/env
+  NPM_CONFIG_AUDIT_LEVEL=low
+  %{pnpm_common_envvars}
+  %{?with_vendored_pnpm:PATH="%{_pnpm_home}/bin:$PATH"
+  %{_pnpm_home}/bin/pnpm}
+  %{!?with_vendored_pnpm:/usr/bin/pnpm}
+  audit
+  --fix
+}
+
+## Run tests with PNPM
+%pnpm_test(-) %{shrink:
+  %{__pnpm} test
+  %*
+}
