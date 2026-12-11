@@ -104,7 +104,7 @@
   print("%description -n "..name.."\\n")
   print("The "..name.." package contains libraries and header files for\\n")
   print("developing applications that use "..main..".\\n\\n")
-  print("%files -n "..name.." -f anda-develfiles.list\\n")
+  print("%files -n "..name.." -f terra-develfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
   rpm.define("__spec_install_post ".."%{__terra_develfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
@@ -112,12 +112,12 @@
 # files_devel -n %name-libs
 %files_devel(n:) %{lua:
   local name = rpm.expand("%{?-n:%{-n*}}%{!?-n:%name-devel}")
-  print("%files -n "..name.." -f anda-develfiles.list\\n")
+  print("%files -n "..name.." -f terra-develfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
   rpm.define("__spec_install_post ".."%{__terra_develfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
-%__terra_develfiles %_terra_srpm_macros_dir/find-develinfo.sh %buildroot > anda-develfiles.list
+%__terra_develfiles %_terra_srpm_macros_dir/find-develinfo.sh %buildroot > terra-develfiles.list
 
 
 # pkg_static -n %name-static -N %name
@@ -133,7 +133,7 @@
   end
   print("%description -n "..name.."\\n")
   print("Static library files for "..name..".\\n\\n")
-  print("%files -n "..name.." -f anda-staticfiles.list\\n")
+  print("%files -n "..name.." -f terra-staticfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
   rpm.define("__spec_install_post ".."%{__terra_staticfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
@@ -141,12 +141,12 @@
 # files_static -n %name-libs
 %files_static(n:) %{lua:
   local name = rpm.expand("%{?-n:%{-n*}}%{!?-n:%name-static}")
-  print("%files -n "..name.." -f anda-staticfiles.list\\n")
+  print("%files -n "..name.." -f terra-staticfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
   rpm.define("__spec_install_post ".."%{__terra_staticfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
-%__terra_staticfiles %_terra_srpm_macros_dir/find-staticinfo.sh %buildroot > anda-staticfiles.list
+%__terra_staticfiles %_terra_srpm_macros_dir/find-staticinfo.sh %buildroot > terra-staticfiles.list
 
 
 # pkg_libs -n %name-libs -N %name
@@ -158,17 +158,17 @@
   print("Summary: Runtime libraries for "..main.."\\n\\n")
   print("%description -n "..name.."\\n")
   print("Runtime library files for "..name..".\\n\\n")
-  print("%files -n "..name.." -f anda-libsfiles.list\\n")
+  print("%files -n "..name.." -f terra-libsfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
-  rpm.define("__spec_install_post ".."%{__anda_libsfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
+  rpm.define("__spec_install_post ".."%{__terra_libsfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
 # files_libs -n %name-libs
 %files_libs(n:) %{lua:
   local name = rpm.expand("%{?-n:%{-n*}}%{!?-n:%name-libs}")
-  print("%files -n "..name.." -f anda-libsfiles.list\\n")
+  print("%files -n "..name.." -f terra-libsfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
-  rpm.define("__spec_install_post ".."%{__anda_libsfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
+  rpm.define("__spec_install_post ".."%{__terra_libsfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
-%__anda_libsfiles %_terra_srpm_macros_dir/find-libsinfo.sh %buildroot > anda-libsfiles.list
+%__terra_libsfiles %_terra_srpm_macros_dir/find-libsinfo.sh %buildroot > terra-libsfiles.list
