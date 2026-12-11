@@ -27,7 +27,7 @@
 %tauri_generate_buildrequires(at)\
 %(echo '"%{tauri_buildrequires %{-a} %{-t}}"' | sed 's/ /" ; echo "/g;s/^"cargo/echo "cargo/g') \
 \
-%terra_cargo_generate_buildrequires
+%{terra_cargo_generate_buildrequires} %{?_tauri_subdir:--path %{_tauri_subdir}/Cargo.toml}
 
 ## Build opts for Tauri.
 ## The macro %%__tauri_bundles may be defined to choose if Tauri builds binaries (in some cases, AppImages may be useful for extracting .desktop files). Defaults to no bundles.
@@ -58,7 +58,7 @@
     %*
 }
 
-## Ported %%cargo_install to make it work for Tauri
+## Ported %%terra_cargo_install to make it work for Tauri
 ## MAY be used for Fedora style Rust Crate packaging with the build files
 %tauri_install \
 %{?_tauri_subdir:cd %{_tauri_subdir}} \
@@ -131,6 +131,8 @@ set -euo pipefail\
 }\
 )
 
+## Nearly identical to %%cargo_license_preamble_online but points to the Tauri subdir.
+## Does this so that it can be run in the buildsubdir like expected.
 %tauri_license_preamble(f:)\
 (\
 set -euo pipefail\
