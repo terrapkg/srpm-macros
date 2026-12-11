@@ -4,7 +4,7 @@
 # BuildRequires: %%{wails_buildrequires -a}
 # -a: "Additional." Additional build deps that may be needed specifically for a package that needs upx or other nodejs packages.
 
-%wails_buildrequires(a) %{shrink:
+%wails_buildrequires(aN:) %{shrink:
 wails
 gcc
 gcc-c++
@@ -13,9 +13,9 @@ gtk3-devel
 webkit2gtk4.1-devel
 pkgconf-pkg-config
 %{-a:upx
-nodejs
-nodejs-devel
-nodejs-full-i18n}
+nodejs%{-N*}
+nodejs%{-N*}-devel
+nodejs%{-N*}-full-i18n}
 }
 
 ## Build requirements for wails-v3 packages
@@ -27,7 +27,7 @@ nodejs-full-i18n}
 # -a: "Additional." Additional build deps that may be needed specifically for a package needs upx other nodejs packages.
 # -e: "Experimental." Optional build deps that may be needed for a package that uses experimental gtk4/webkitgtk6.0 features. If your package needs these, it may also need 'EXTRA_TAGS=gtk4' before '%%{wails3_build}'.
 
-%wails3_buildrequires(ae) %{shrink:
+%wails3_buildrequires(aeN:) %{shrink:
 wails3
 gcc
 gcc-c++
@@ -36,9 +36,9 @@ gtk3-devel
 webkit2gtk4.1-devel
 pkgconf-pkg-config
 %{-a:upx
-nodejs
-nodejs-devel
-nodejs-full-i18n}
+nodejs%{-N*}
+nodejs%{-N*}-devel
+nodejs%{-N*}-full-i18n}
 %{-e:webkitgtk6.0-devel
 gtk4-devel}
 }
