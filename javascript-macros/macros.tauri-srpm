@@ -10,7 +10,7 @@
 # -a: "Additional." Additional build deps that may be needed specifically for when building with NPM.
 # -t: "Tauri." Pull Tauri itself.
 # -N: "Node." Override default Node version for builds.
-%tauri_buildrequires(at) %{shrink:
+%tauri_buildrequires(atN:) %{shrink:
 %{!?with_vendored_rust:cargo}
 cargo-rpm-macros
 curl
