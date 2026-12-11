@@ -67,7 +67,6 @@
 }
 fi}
 
-
 ## Capital letters denote potentially risky build options as they may change intended build behavior.
 # -e: "Exec." Execute commands though Yarn directly. Not recommended for Electron Builder, Electron Forge, Electron Vite, or Tauri commands. You can use standard shell command separators, "&&" and ";", to separate commands.
 # -f: "Features." TAURI ONLY. Features to enable in Tauri/Cargo.
