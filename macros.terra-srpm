@@ -86,7 +86,7 @@
 }
 
 
-%_anda_srpm_macros_dir /usr/libexec/anda-srpm-macros
+%_terra_srpm_macros_dir /usr/libexec/terra-srpm-macros
 
 %evr %{?epoch:%{epoch}:}%{version}-%{release}
 
@@ -106,7 +106,7 @@
   print("developing applications that use "..main..".\\n\\n")
   print("%files -n "..name.." -f anda-develfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
-  rpm.define("__spec_install_post ".."%{__anda_develfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
+  rpm.define("__spec_install_post ".."%{__terra_develfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
 # files_devel -n %name-libs
@@ -114,10 +114,10 @@
   local name = rpm.expand("%{?-n:%{-n*}}%{!?-n:%name-devel}")
   print("%files -n "..name.." -f anda-develfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
-  rpm.define("__spec_install_post ".."%{__anda_develfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
+  rpm.define("__spec_install_post ".."%{__terra_develfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
-%__anda_develfiles %_anda_srpm_macros_dir/find-develinfo.sh %buildroot > anda-develfiles.list
+%__terra_develfiles %_terra_srpm_macros_dir/find-develinfo.sh %buildroot > anda-develfiles.list
 
 
 # pkg_static -n %name-static -N %name
@@ -135,7 +135,7 @@
   print("Static library files for "..name..".\\n\\n")
   print("%files -n "..name.." -f anda-staticfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
-  rpm.define("__spec_install_post ".."%{__anda_staticfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
+  rpm.define("__spec_install_post ".."%{__terra_staticfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
 # files_static -n %name-libs
@@ -143,10 +143,10 @@
   local name = rpm.expand("%{?-n:%{-n*}}%{!?-n:%name-static}")
   print("%files -n "..name.." -f anda-staticfiles.list\\n")
   local __spec_install_post = rpm.expand("%macrobody __spec_install_post")
-  rpm.define("__spec_install_post ".."%{__anda_staticfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
+  rpm.define("__spec_install_post ".."%{__terra_staticfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
-%__anda_staticfiles %_anda_srpm_macros_dir/find-staticinfo.sh %buildroot > anda-staticfiles.list
+%__terra_staticfiles %_terra_srpm_macros_dir/find-staticinfo.sh %buildroot > anda-staticfiles.list
 
 
 # pkg_libs -n %name-libs -N %name
@@ -171,4 +171,4 @@
   rpm.define("__spec_install_post ".."%{__anda_libsfiles} \\\\\\n%{quote:"..__spec_install_post.."}")
 }
 
-%__anda_libsfiles %_anda_srpm_macros_dir/find-libsinfo.sh %buildroot > anda-libsfiles.list
+%__anda_libsfiles %_terra_srpm_macros_dir/find-libsinfo.sh %buildroot > anda-libsfiles.list
