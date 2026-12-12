@@ -9,6 +9,9 @@ permissions:
   contents: read
 env:
   CLICOLOR: 1
+  FORCE_COLOR: 1
+  CARGO_TERM_COLOR: always
+  TERM: xterm-256color
 
 jobs:
   typos:
