@@ -1,6 +1,17 @@
-%nim_tflags %?build_cflags
+%__build_flags_lang_nim %{?build_cflags}
 
-%nim_lflags %?build_ldflags %[%__terra_use_lld ? "-fuse-ld=lld" : ""]
+%nim_tflags %{shrink:
+  %{__build_flags_lang_nim} 
+  %{?_distro_extra_nim_tflags} 
+  %{?_pkg_extra_nim_tflags}
+}
+
+%nim_lflags %{shrink:
+  %{?build_ldflags} 
+  %[%{__terra_use_lld} ? "-fuse-ld=lld" : ""]
+  %{?_distro_extra_nim_lflags} 
+  %{?_pkg_extra_nim_lflags}
+}
 
 %nim_prep cat<<EOF >> config.nims\
 when findExe("ld.lld").len > 0 and defined(linux):\
@@ -8,24 +19,35 @@ when findExe("ld.lld").len > 0 and defined(linux):\
 EOF\
 nimble setup -y
 
-%nim_c nim c -d:release -t:"%nim_tflags" -l:"%nim_lflags"
-%nim_build %nim_c
+%nim_c nim c -d:release -t:"%{nim_tflags}" -l:"%{nim_lflags}"
+%nim_build() %{nim_c} %{*}
 
 #__nimble_dir %rpmbuilddir%{?buildsubdir:/%buildsubdir}/terra-nimbleDir/
-%__nimble_buildflags --passC:%{shescape:%{shescape:%nim_tflags}} --passL:%{shescape:%{shescape:%nim_lflags}} --debugger:native
-%__nimble /usr/bin/nimble --verbose
+%__nimble_common_opts %{shrink:
+  --passC:%{shescape:%{shescape:%{nim_tflags}}} 
+  --passL:%{shescape:%{shescape:%{nim_lflags}}} 
+  --debugger:native
+  --verbose
+}
 
-%nimble_prep %__nimble setup -y
+%__nimble /usr/bin/nimble
 
-%nimble_build %__nimble %__nimble_buildflags build
+%nimble_prep %{__nimble} setup -y
+
+%nimble_build() %{shrink:
+  %{__nimble} 
+  %{__nimble_common_opts} 
+  build
+  %{*}
+}
 
 %nimble_install (%{shrink:
   cd ./$(
-    %__nimble dump --ini
+    %{__nimble} dump --ini
       | sed -nE 's/^binDir: "(.*)"$/\\\1/p'
   ) &&
-  install -Dm755 -t %buildroot%_bindir $(
-    %__nimble dump --ini
+  install -Dm755 -t %{buildroot}%{_bindir} $(
+    %{__nimble} dump --ini
       | sed -nE 's/^bin: "(.*)"$/\\\1/p'
       | sed 's/,//g'
   )
