@@ -20,7 +20,7 @@ EOF\
 nimble setup -y
 
 %nim_c nim c -d:release -t:"%{nim_tflags}" -l:"%{nim_lflags}"
-%nim_build %{nim_c} %{*}
+%nim_build() %{nim_c} %{*}
 
 #__nimble_dir %rpmbuilddir%{?buildsubdir:/%buildsubdir}/terra-nimbleDir/
 %__nimble_common_opts %{shrink:
