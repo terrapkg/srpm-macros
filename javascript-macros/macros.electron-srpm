@@ -1,0 +1,128 @@
+## Evaluation macro to expand later and a bcond for if Electron is bundled or not for meta/license macros so they can be used for Electron itself
+## %%with_bundled_electron alone does not work because the name macro is defined in the spec itself
+%is_electron_bundled() %bcond bundled_electron %["%{name}" != "electron"]
+
+%electron_arches x86_64 i386 i486 i586 i686 %{arm64} armv7l mips64el
+
+## Convert %%{_target_cpu} into %%{_electron_cpu}
+%_electron_cpu %{lua:
+  if not macros["_target_cpu"]:find('armv7') then
+    for arch in string.gmatch(macros["x86_64"], "%S+") do
+      if macros["_target_cpu"] == arch then
+       print("x64")
+      end
+    end
+    for arch in string.gmatch(macros["ix86"], "%S+") do
+      if macros["_target_cpu"] == arch then
+        print("ia32")
+      end
+    end
+    for arch in string.gmatch(macros["arm64"], "%S+") do
+      if macros["_target_cpu"] == arch then
+        print("arm64")
+      end
+    end
+    for arch in string.gmatch(macros["mips64"], "%S+") do
+      if macros["_target_cpu"] == arch then
+        print("mips64el")
+      end
+    end
+  elseif macros["_target_cpu"]:find('armv7') then
+    print("armv7l")
+  end
+}
+
+## Directory to store Electron Builder cache in.
+%_electron_builder_cache_dir %{rpmbuilddir}/.electron-builder
+
+## The name to prefix the %%{electron_files} file with to make files unique.
+%_electron_files_prefix %{name}-%{version}-%{release}.%{_electron_cpu}
+
+## NOTE: Best for pure Electron programs. If packages use binaries not made with Electron Builder, when using this Macro care must be taken to not cause overlapping licenses.
+## The SOURCE LICENSE of Electron is MIT. However, as it uses Chromium code, the Chromium license comes bundled with it and all Electron apps. Electron ALSO bundles FFmpeg and code from vulkan-loader.
+## REMEMBER to add the license of the app itself if it is not covered here!
+## In order, the bundled licenses:
+# vulkan-loader: Apache-2.0
+# FFmpeg: LGPL-3.0-or-later
+# Electron itself: MIT
+# Bundled Electron: MIT AND (BSD-3-Clause AND LGPL-2.1-or-later AND Apache-2.0 AND IJG AND MIT AND GPL-2.0-or-later AND ISC AND OpenSSL AND (MPL-1.1 OR GPL-2.0-only OR LGPL-2.0-only))
+# Chromium: BSD-3-Clause AND LGPL-2.1-or-later AND Apache-2.0 AND IJG AND MIT AND GPL-2.0-or-later AND ISC AND OpenSSL AND (MPL-1.1 OR GPL-2.0-only OR LGPL-2.0-only)
+%electron_license %{is_electron_bundled}%{?with_bundled_electron:%{shrink:
+Apache-2.0
+AND
+LGPL-3.0-or-later
+AND
+MIT
+AND
+(MIT AND (BSD-3-Clause AND LGPL-2.1-or-later AND Apache-2.0 AND IJG AND MIT AND GPL-2.0-or-later AND ISC AND OpenSSL AND (MPL-1.1 OR GPL-2.0-only OR LGPL-2.0-only)))}}%{!?with_bundled_electron:%{shrink:
+Apache-2.0
+AND
+LGPL-3.0-or-later
+AND
+MIT
+AND
+(BSD-3-Clause AND LGPL-2.1-or-later AND Apache-2.0 AND IJG AND MIT AND GPL-2.0-or-later AND ISC AND OpenSSL AND (MPL-1.1 OR GPL-2.0-only OR LGPL-2.0-only))}}
+
+## Note: This does NOT automatically pull Bun/PNPM/Yarn or any other build dependencies. Those must be specified, this meta macro only sets the bare minimum that is consistently needed for Electron builds.
+## nodejs-packaging is REQUIRED if using Fedora Node.js macros such as %%{__nodejs}
+## Package requirements are only the requirements for Electron itself. Electron apps may have additional requirements.
+# -a: "All/additional." Additional build deps that may be needed specifically for when building with NPM.
+# -D: "Disable debug." Disable debug packages. Needed for most Electron apps.
+# -N: "Node." Override the default Node.js version.
+%electronmeta(aDN:) %{trim:
+%{-D:%global debug_package %{nil}}
+%{!?-D:
+%global debug_level 1
+%undefine _debugsource_packages}
+%global __provides_exclude  libffmpeg\\.so.*|libEGL\\.so.*|libGLESv2\\.so.*|libvk_swiftshader\\.so.*|libvulkan\\.so.*
+%{lua:
+  if macros["_electron_cpu"] == 'x64' then
+    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\aarch64*\\\\.so.*|.*x86-32.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
+  elseif macros["_electron_cpu"] == 'ia32' then
+    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*\\\\aarch64*\\\\.so.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*64bit.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
+  elseif macros["_electron_cpu"] == 'arm64' then
+    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLESv2\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*x86-32.*|.*\\\\armhf*\\\\.so.*|libc\\\\.musl.*\\\\.so.*|.*_ARM_.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
+    print("BuildRequires: zlib-ng-compat-devel")
+  elseif macros["_electron_cpu"] == 'mips64el' then
+    macros["__requires_exclude"] = '^((libffmpeg\\\\.so.*)|(libGLESv2\\\\.so.*)|(libvk_swiftshader\\\\.so.*)|(libvulkan\\\\.so.*)|(.*\\\\x86_64*\\\\.so.*)|(.*x86-64.*)|(.*\\\\aarch64*\\\\.so.*)|(.*x86-32.*)|(.*\\\\armhf*\\\\.so.*)|(libc\\\\.musl.*\\\\.so.*)|(libgcc_s\\\\.so.*)|(libpthread\\\\.so.*)|(.*64bit.*)|(.*aarch-64.*)|(.*_ARM_.*))$'
+  elseif macros["_electron_cpu"] == 'armv7l' then
+    macros["__requires_exclude"] = 'libffmpeg\\\\.so.*|libGLES.*\\\\.so.*|libEGL\\\\.so.*|libvk_swiftshader\\\\.so.*|libvulkan\\\\.so.*|.*\\\\x86_64*\\\\.so.*|.*x86-64.*|.*\\\\aarch64*\\\\.so.*|.*x86-32.*|libc\\\\.musl.*\\\\.so.*|.*64bit.*|.*aarch-64.*|.*mips64.*|ld\\\\.so\\\\.[[:digit:]+]'
+    print("BuildRequires: zlib-ng-compat-devel")
+  end}
+%{is_electron_bundled}
+%{?with_bundled_electron:
+BuildRequires: desktop-file-utils
+BuildRequires: gcc
+BuildRequires: gcc-c++
+BuildRequires: git-core
+BuildRequires: make
+BuildRequires: nodejs%{-N*}
+%{-a:
+BuildRequires: nodejs%{-N*}-devel
+BuildRequires: nodejs%{-N*}-full-i18n}
+BuildRequires: nodejs%{-N*}-npm
+%{-a:
+BuildRequires: nodejs-packaging}
+BuildRequires: python3
+%{-a:
+BuildRequires: squashfs-tools
+BuildRequires: typescript}}
+%{!?with_bundled_electron:
+BuildRequires: unzip}
+Requires:      at-spi2-core
+Requires:      c-ares
+Requires:      gtk3
+%{!?with_bundled_electron:
+Requires:      minizip}
+Requires:      (libuuid or libuuid1)
+Requires:      libnotify
+Requires:      libXScrnSaver
+Requires:      (libXtst or libXtst6)
+Requires:      nss
+Requires:      re2
+Requires:      xdg-utils
+%{?with_bundled_electron:Provides:      bundled(electron)}
+%{!?with_bundled_electron:Provides:      bundled(chromium)}
+Provides:      bundled(ffmpeg)
+Provides:      bundled(vulkan-loader)
+ExclusiveArch: %{electron_arches}}
