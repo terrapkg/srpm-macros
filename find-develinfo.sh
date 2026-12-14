@@ -14,7 +14,7 @@ for f in \
 	$buildroot//usr/share/vala/vapi/*.deps \
 	$buildroot//usr/lib/cmake/** \
 	$buildroot//usr/lib64/cmake/** \
-	$(find $buildroot/usr/share -name "*.cmake" -type f -not -path "$buildroot/usr/share/doc/*" -and -not -path "$buildroot/usr/share/license/*") \
+	$(find $buildroot/usr/share -name "*.cmake" -type f -not -path "$buildroot/usr/share/doc/*" -and -not -path "$buildroot/usr/share/license/*" -exec echo {} \;) \
 	; do
 	if grep -q '*' <<< "$f"; then continue; fi
 	if grep -q '/\.' <<< "$f"; then continue; fi
