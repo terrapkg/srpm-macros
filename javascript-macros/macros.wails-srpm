@@ -10,7 +10,7 @@ gcc
 gcc-c++
 nodejs%{-N*}-npm
 pkgconfig(gdk-3.0)
-webkit2gtk4.1-devel
+pkgconfig(webkit2gtk-4.1)
 pkgconf-pkg-config
 %{-a:upx
 nodejs%{-N*}
