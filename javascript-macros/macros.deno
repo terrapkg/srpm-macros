@@ -22,8 +22,8 @@
 ## %%__deno_extra_read_paths can be configured to allow Deno to read extra paths if they are not in the builddir for some reason. End paths with / for explicit recursion.
 %__deno_config_read_paths %{rpmbuilddir}/%{?__deno_extra_read_paths:,%{__deno_extra_read_paths}}
 
-## Paths Deno is allowed to weite files to. 
-## %%__deno_extra_write_paths can be configured to allow Deno to read extra paths if they are not in the builddir for some reason. End paths with / for explicit recursion.
+## Paths Deno is allowed to write files to. 
+## %%__deno_extra_write_paths can be configured to allow Deno to write to extra paths if they are not in the builddir for some reason. End paths with / for explicit recursion.
 ## Use the above with caution, Deno writing to anywhere outside of the builddir is likely to fail the build. You probably won't need this.
 %__deno_config_write_paths %{rpmbuilddir}/%{?__deno_extra_write_paths:,%{__deno_extra_write_paths}}
 
