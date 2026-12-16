@@ -165,7 +165,7 @@ elif [[ "$WEBAPP_BUILD_TOOL" == "Tauri" ]]; then \
 fi
 
 ## For use in check section
-## ONLY use if package uses bundled Node dependencies.
+## ONLY use if package uses bundled module dependencies.
 ## NOTE: While alarming, if the audit fails on a dependency that is NOT bundled in the final program, you can ignore it.
 %deno_audit() %{shrink:
   /usr/bin/env
@@ -176,6 +176,19 @@ fi
   --level=low
   --ignore-unfixable
   --socket
+}
+
+## Fix vulnerabilities found with Deno.
+%deno_audit_fix() %{shrink:
+  /usr/bin/env
+  NPM_CONFIG_AUDIT_LEVEL=low
+  %{deno_common_envvars}
+  /usr/bin/deno
+  audit
+  --level=low
+  --ignore-unfixable
+  --socket
+  --fix
 }
 
 ## Run tests with Deno
