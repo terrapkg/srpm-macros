@@ -94,6 +94,7 @@ set -euo pipefail\
     %{__cargo_parse_opts %{-n} %{-a} %{-f:-f%{-f*}}}                             \
     --prefix none                                                                \
     --format "{l}: {p}"                                                          \
+    %*                                                                           \
     | sed -e "s: ($(pwd)[^)]*)::g" -e ":b; s/^\\\([^:]*\\\)*\\\//\\\1 OR /; tb;" \
     | sort -u                                                                    \
 }\
@@ -120,6 +121,7 @@ set -euo pipefail\
     %{__cargo_parse_opts %{-n} %{-a} %{-f:-f%{-f*}}}                \
     --prefix none                                                   \
     --format "{l}"                                                  \
+    %*                                                              \
     | sed -E 's@ */ *@ OR @g;/ /s@^.*$@(&)@'                        \
     | sort -u | sed -z 's/\\\n\\\+\\\([^\\\n]\\\)/ AND \\\1/g'      \
 }\
@@ -144,6 +146,7 @@ set -euo pipefail\
     %{__cargo_parse_opts %{-n} %{-a} %{-f:-f%{-f*}}}                \
     --prefix none                                                   \
     --format "# {l}"                                                \
+    %*                                                              \
     | sed -e "s: / :/:g" -e "s:/: OR :g"                            \
     | sort -u                                                       \
 }\
@@ -166,6 +169,7 @@ set -euo pipefail\
     --all-features                                                  \
     --prefix none                                                   \
     --format "{p}"                                                  \
+    %*                                                              \
     | grep -v "$(pwd)"                                              \
     | sed -e "s: (proc-macro)::"                                    \
     | sort -u                                                       \
