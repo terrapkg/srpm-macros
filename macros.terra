@@ -1,5 +1,5 @@
 # git_clone [<repo_url>] [<ref>]
-%git_clone(qS) %{lua:
+%git_clone(d:qS) %{lua:
   local url = macros["1"] or macros.url
   if not url then error("%url is not defined") end
   local ref = macros["2"] or macros.commit or macros.version
@@ -8,11 +8,11 @@
     error("Please provide the full commit sha")
   end
   local dir = (url:gsub("/(%.git)?$", "")):gsub("^.+/", ""):gsub("%.git", "")
-  local command = 'git clone -c advice.detachedHead=false --recurse-submodules ' .. rpm.expand("%{!?-S: --shallow-submodules}%{-q: -q} ") .. '-j${RPM_BUILD_NCPUS} ' .. url
+  local command = rpm.expand("%{shrink:%{__git} clone -c advice.detachedHead=false --recurse-submodules %{!?-S:--shallow-submodules} %{-q} -j${RPM_BUILD_NCPUS}} ") .. url
   if (ref:len() == 40) and not(ref:find("%X")) then
-    command = command .. ' --depth 1 --revision ' .. ref
+    command = command .. rpm.expand(" %{!?-d*:--depth 1}%{-d*:--depth %{-d*}} --revision ") .. ref
   else
-    command = command .. ' --depth 1 -b ' .. ref .. ' || ' .. command .. ' --depth 1 -b v' .. ref
+    command = command .. rpm.expand(" %{!?-d*:--depth 1}%{-d*:--depth %{-d*}} --branch ") .. ref .. ' || ' .. command .. rpm.expand(" %{!?-d*:--depth 1}%{-d*:--depth %{-d*}} --branch v") .. ref
   end
   command = command .. ' && cd ' .. dir
   macros.buildsubdir = dir
