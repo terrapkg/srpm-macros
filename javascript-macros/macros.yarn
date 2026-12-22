@@ -12,7 +12,7 @@
 }
 
 ## Build flags for Yarn so they can be called independently to force our build config.
-%yarn_config_opts %[%{_yarn_major_version} <= 1 ? "--cache-folder=%{_yarn_cache_dir}" : "%{nil}"]
+%yarn_config_opts %[%{_yarn_major_version} <= 1 ? "--cache-folder=%{_yarn_cache_dir} --prefer-offline" : "%{nil}"]
 
 ## Call Yarn with our build env vars
 %__yarn %{shrink:
@@ -159,7 +159,23 @@ fi
   NPM_CONFIG_AUDIT_LEVEL=low
   %{yarn_common_envvars}
   /usr/bin/yarn
+  %[%{_yarn_major_version} > 1 ? "npm --severity" : "--level"]
+  low
   audit
+  %{?yarn_config_opts}
+}
+
+# Fix vulnerabilities with Yarn
+%yarn_audit_fix() %{shrink:
+  %[%{_yarn_major_version} > 1 ? "%{error:yarnpkg-berry has no built in vulnerability fix funstionality. Try %%npm_audit_fix.}" : ""]
+  /usr/bin/env
+  NPM_CONFIG_AUDIT_LEVEL=low
+  %{yarn_common_envvars}
+  /usr/bin/yarn
+  audit
+  %{?yarn_config_opts}
+  fix
+  %*
 }
 
 ## Run tests with Yarn
