@@ -89,14 +89,26 @@ for pkg_id in $(%{__cabal_ghc_pkg} list --global --simple-output); do \
   sed -i -E "s/any[.]$pkg_name ==$pkg_ver(,|$)/any.$pkg_name installed\\\1/" cabal.project.freeze \
 done
 
+%_cabal_ghc_semaphore_version %(%{__cabal_ghc} --info 2>/dev/null | grep -o '"Semaphore version","[0-9]*"' | tr -dc 0-9)
+
+# empty means v1 because GHC doesn't list it in --info until v2
+# cabal 3.12 through 3.16 use v1 and 3.18 moved to v2
 %__cabal_enable_semaphore %{lua:
   if tonumber(rpm.expand("0%{?__cabal_semaphore}")) == 0 then return end
-  local version = rpm.expand("%{?_cabal_stable_version}")
-  if version ~= "" and rpm.vercmp(version, "3.12") >= 0 then
-    print("echo 'semaphore: True' >> cabal.project.local")
-  else
-    print("{ echo \\"warning: cabal " .. version .. " can't share a job semaphore with GHC (needs 3.12), so modules build one at a time\\" ; } 2>/dev/null")
+  local function skip(reason)
+    print("{ echo \\"warning: " .. reason .. ", so modules build one at a time\\" ; } 2>/dev/null")
   end
+  local cabal_version = rpm.expand("%{?_cabal_stable_version}")
+  if cabal_version == "" or rpm.vercmp(cabal_version, "3.12") < 0 then
+    return skip("cabal " .. cabal_version .. " can't share a job semaphore with GHC (needs 3.12)")
+  end
+  local cabal_protocol = rpm.vercmp(cabal_version, "3.18") >= 0 and "2" or "1"
+  local ghc_protocol = rpm.expand("%{?_cabal_ghc_semaphore_version}")
+  if ghc_protocol == "" then ghc_protocol = "1" end
+  if ghc_protocol ~= cabal_protocol then
+    return skip("cabal " .. cabal_version .. " speaks job semaphore v" .. cabal_protocol .. " but GHC speaks v" .. ghc_protocol)
+  end
+  print("echo 'semaphore: True' >> cabal.project.local")
 }
 
 # cabal prints a Downloading and a Downloaded line for every package, so only the Downloaded one is kept.
