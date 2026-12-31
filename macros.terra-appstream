@@ -1,7 +1,5 @@
 %__terra_appstream_helper terra-appstream-helper
 
-
-
 %terra_appstream(o:) %{lua:
     posix.setenv("RPM_BUILD_ROOT", rpm.expand("%{buildroot}"))
     function macro_setenvar(macro, envvar)
