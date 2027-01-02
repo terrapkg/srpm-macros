@@ -2,3 +2,5 @@
 %terra_crates_source https://static.crates.io/crates/%{crate}/%{crate}-%{version}.crate
 
 %terra_rustflags %{build_rustflags} %[%{__terra_use_lld} ? "-Clink-arg=-fuse-ld=lld" : ""]
+
+%__terra_cargo_use_clang %[!%{defined _without_clang}]

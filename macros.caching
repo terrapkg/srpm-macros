@@ -1,22 +1,27 @@
-%__sccache %{_bindir}/sccache
+%__sccache /usr/bin/sccache
 
 %__sccache_cc %{__sccache} %{__cc}
 
 %__sccache_cxx %{__sccache} %{__cxx}
 
-%sccache_prep \
-%global __cc %{__sccache_cc} \
-%global __cxx %{__sccache_cxx}
+%__sccache_cpp %{__sccache} %{__cpp}
 
-%cargo_prep_online_sccache %{expand:
-%{!?_cargo_home:%%global _cargo_home %{rpmbuilddir}%{?buildsubdir:/%{buildsubdir}}/.cargo}} \
+%cargo_prep_online_sccache(u) \
+%[%{__terra_cargo_use_clang} ? "%global toolchain clang" : ""] \
+%global __cc %{__sccache_cc} \
+%global __cxx %{__sccache_cxx} \
+%global __cpp %{__sccache_cpp} \
+%{!?rhel:%global build_rustflags %{terra_rustflags}} \
+%{!?with_rust_nightly:%global __cargo /usr/bin/env CARGO_HOME=%{_cargo_home} RUSTC_BOOTSTRAP=1 RUSTC_WRAPPER=%{__sccache} SCCACHE_BUCKET=%{?sccache_bucket} SCCACHE_ENDPOINT=%{?sccache_endpoint} AWS_SECRET_ACCESS_KEY=%{?sccache_secret} AWS_ACCESS_KEY_ID=%{?sccache_accesskey} SCCACHE_S3_USE_SSL=true RUSTFLAGS='%{build_rustflags}' /usr/bin/cargo} \
+%{?with_rust_nightly:%global __cargo /usr/bin/env CARGO_HOME=%{_cargo_home} RUSTUP_HOME=%{_rustup_home} RUSTC_WRAPPER=%{__sccache} SCCACHE_BUCKET=%{?sccache_bucket} SCCACHE_ENDPOINT=%{?sccache_endpoint} AWS_SECRET_ACCESS_KEY=%{?sccache_secret} AWS_ACCESS_KEY_ID=%{?sccache_accesskey} SCCACHE_S3_USE_SSL=true RUSTFLAGS='%{build_rustflags}' /usr/bin/cargo} \
+%{!?rhel:%{-u:%global __cargo_common_opts %{__cargo_common_opts} --locked}%{!?-u:%global __cargo_common_opts %{__cargo_common_opts} --frozen}} \
 (\
 set -eu \
 %{__mkdir} -p target/rpm\
 %{__ln_s} rpm target/release\
-%{!?with_rust_nightly:%{expand:
-%{__rm} -rf {.cargo/,%{_cargo_home}/}
-%{__mkdir} -p %{_cargo_home}}}\
+%{!?with_vendored_rust:\
+%{__rm} -rf {.cargo/,%{_cargo_home}/}\
+%{__mkdir} -p %{_cargo_home}}\
 cat > %{_cargo_home}/config.toml << EOF \
 [profile.rpm]\
 inherits = "release"\
@@ -48,7 +53,5 @@ directory = "%{cargo_registry}"\
 \
 EOF\
 %{__rm} -f Cargo.toml.orig \
-)\
-%{expand:%{!?rhel:%%global build_rustflags %{terra_rustflags}}
-%{!?with_rust_nightly:%%global __cargo /usr/bin/env CARGO_HOME=%{_cargo_home} RUSTC_BOOTSTRAP=1 RUSTC_WRAPPER=%{__sccache} SCCACHE_BUCKET=%{?sccache_bucket} SCCACHE_ENDPOINT=%{?sccache_endpoint} AWS_SECRET_ACCESS_KEY=%{?sccache_secret} AWS_ACCESS_KEY_ID=%{?sccache_accesskey} SCCACHE_S3_USE_SSL=true RUSTFLAGS='%{build_rustflags}' /usr/bin/cargo}
-%{?with_rust_nightly:%%global __cargo /usr/bin/env CARGO_HOME=%{_cargo_home} RUSTUP_HOME=%{_rustup_home} RUSTC_WRAPPER=%{__sccache} SCCACHE_BUCKET=%{?sccache_bucket} SCCACHE_ENDPOINT=%{?sccache_endpoint} AWS_SECRET_ACCESS_KEY=%{?sccache_secret} AWS_ACCESS_KEY_ID=%{?sccache_accesskey} SCCACHE_S3_USE_SSL=true RUSTFLAGS='%{build_rustflags}' /usr/bin/cargo}}
+) \
+%cargo_fetch
